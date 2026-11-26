@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>ZURVIVAL — Open World Zombie Survival</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="game-container"></div>
+
+    <!-- Low Thirst / Hunger / Health Warning Vignette -->
+    <div id="status-vignette" class="hidden"></div>
+    <div id="critical-banner" class="hidden"></div>
+
+    <!-- Crosshair -->
+    <div id="crosshair" class="hidden">
+      <div class="dot"></div>
+    </div>
+
+    <!-- Action Progress Bar -->
+    <div id="action-progress" class="hidden">
+      <div id="action-label">Construyendo...</div>
+      <div class="action-bar-bg">
+        <div id="action-bar-fill"></div>
+      </div>
+    </div>
+
+    <!-- Interaction prompt -->
+    <div id="interact-prompt" class="hidden"></div>
+
+    <!-- Floating notifications -->
+    <div id="notifications"></div>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <!-- Top Bar -->
+      <div id="top-bar">
+        <div id="zone-badge">
+          <span id="zone-name">TU CASA (SUBURBIO)</span>
+          <span id="zone-danger" class="danger-med">Riesgo Medio</span>
+          <span id="weather-badge">☀️ Despejado</span>
+        </div>
+        <div id="compass-bar">
+          <span id="compass-dir">N</span>
+          <span class="sep">|</span>
+          <span id="time-display">Día 1 — 08:30</span>
+          <span class="sep">|</span>
+          <span id="elevation-display">Altura: 0.0m</span>
+        </div>
+        <div id="top-right-controls">
+          <button id="zombies-toggle-btn" class="hud-btn" title="Tecla P">[P] Zombies: ON</button>
+          <button id="tutorial-toggle-btn" class="hud-btn" title="Tecla T">Tutorial: ON</button>
+          <div id="zombie-counter">
+            <span>Zombies cerca: <strong id="nearby-zombies">0</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Live Tutorial Panel -->
+      <div id="tutorial-panel">
+        <div class="tut-header">
+          <span>GUÍA EN VIVO</span>
+          <span class="tut-shortcut">[T] Ocultar</span>
+        </div>
+        <div id="tutorial-steps"></div>
+      </div>
+
+      <!-- Visual Build Menu (shown when build mode is active) -->
+      <div id="build-menu" class="hidden">
+        <div class="bm-title">MODO CONSTRUCCIÓN — [B] Siguiente · [V] Cancelar · [Click] Construir</div>
+        <div id="build-menu-list"></div>
+      </div>
+
+      <!-- Bottom Left: Survival Bars -->
+      <div id="stats-panel">
+        <div class="stat-row">
+          <span class="stat-label">SALUD</span>
+          <div class="bar-bg"><div id="bar-health" class="bar-fill health" style="width: 100%"></div></div>
+          <span id="val-health" class="stat-val">100</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">HAMBRE</span>
+          <div class="bar-bg"><div id="bar-hunger" class="bar-fill hunger" style="width: 100%"></div></div>
+          <span id="val-hunger" class="stat-val">100</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">SED</span>
+          <div class="bar-bg"><div id="bar-thirst" class="bar-fill thirst" style="width: 100%"></div></div>
+          <span id="val-thirst" class="stat-val">100</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">DESCANSO</span>
+          <div class="bar-bg"><div id="bar-rest" class="bar-fill rest" style="width: 100%"></div></div>
+          <span id="val-rest" class="stat-val">100</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">ENERGÍA</span>
+          <div class="bar-bg"><div id="bar-stamina" class="bar-fill stamina" style="width: 100%"></div></div>
+          <span id="val-stamina" class="stat-val">100</span>
+        </div>
+        <div class="stat-row weight-row">
+          <span class="stat-label">PESO</span>
+          <div class="bar-bg"><div id="bar-weight" class="bar-fill weight" style="width: 0%"></div></div>
+          <span id="val-weight" class="stat-val">0 / 25 kg</span>
+        </div>
+      </div>
+
+      <!-- Bottom Center: Hotbar / Inventory -->
+      <div id="hotbar">
+        <div class="slot"><span class="slot-key">1</span><span class="slot-icon">🥫</span><span class="slot-name">Comida</span><span id="inv-food" class="slot-count">2</span></div>
+        <div class="slot"><span class="slot-key">2</span><span class="slot-icon">💧</span><span class="slot-name">Agua</span><span id="inv-water" class="slot-count">2</span></div>
+        <div class="slot"><span class="slot-key">3</span><span class="slot-icon">🩹</span><span class="slot-name">Vendas</span><span id="inv-bandage" class="slot-count">1</span></div>
+        <div class="slot"><span class="slot-key">🪵</span><span class="slot-icon">🪵</span><span class="slot-name">Madera</span><span id="inv-wood" class="slot-count">4</span></div>
+        <div class="slot"><span class="slot-key">🪢</span><span class="slot-icon">🪢</span><span class="slot-name">Sogas</span><span id="inv-rope" class="slot-count">2</span></div>
+        <div class="slot"><span class="slot-key">🪜</span><span class="slot-icon">🪜</span><span class="slot-name">Escalera</span><span id="inv-ladder" class="slot-count">0</span></div>
+        <div class="slot"><span class="slot-key">G</span><span class="slot-icon">🥫</span><span class="slot-name">Latas</span><span id="inv-can" class="slot-count">2</span></div>
+      </div>
+
+      <!-- Bottom Right: Build Mode & Controls -->
+      <div id="build-panel">
+        <div id="build-status">MODO: <strong id="build-mode-name">Explorar</strong></div>
+        <div id="build-step-info"></div>
+        <div id="build-hint">
+          [B] Construir · [E] Agarrar / Trepar / Puerta / Alijo · [R] Trabar / Quitar escalera<br />
+          [G] Tirar lata (distraer) · [Z] Descansar (lugar seguro) · [M] Marcar mapa<br />
+          [1] Comer · [2] Beber · [3] Curar · [F] Linterna · [Q] Soltar madera · [T] Tutorial
+        </div>
+      </div>
+
+      <!-- Minimap -->
+      <canvas id="minimap" width="170" height="170"></canvas>
+
+      <!-- Touch Controls (floating left joystick + right gesture pad on mobile/iPad) -->
+      <div id="touch-controls" class="hidden">
+        <div id="joystick-base">
+          <div id="joystick-knob"></div>
+        </div>
+        <div id="gesture-pad">
+          <div class="gp-label gp-top">⬆ E (Usar)</div>
+          <div class="gp-label gp-right">➡ B</div>
+          <div class="gp-label gp-left">⬅ Luz</div>
+          <div class="gp-label gp-bot">⬇ Acción</div>
+          <div id="gesture-knob">TAP<br />Saltar</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Start / Pause Overlay -->
+    <div id="overlay">
+      <div class="overlay-card">
+        <h1>ZURVIVAL</h1>
+        <p class="subtitle">Supervivencia Estratégica Open World en 3ra Persona</p>
+        <div class="lore-box">
+          <p>
+            Spawneás en <strong>tu casa</strong>, entre la <strong>Ciudad (Norte)</strong> y el <strong>Bosque (Sur)</strong>.
+          </p>
+          <ul>
+            <li>🏙️ <strong>Ciudad y Techos:</strong> Subí a los techos (con escaleras), construí empalizadas, tendé sogas/tirolesas de techo a techo y tirá latas (<code>G</code>) para distraer zombies.</li>
+            <li>🌲 <strong>Bosque y Árboles:</strong> Trepá árboles (el follaje se vuelve transparente para verte bien), armá armazones/plataformas, alijos, trampas y recolectores de lluvia.</li>
+            <li>🪢 <strong>Para qué sirven las Sogas:</strong> Puentes estables entre árboles o techos, tirolesas de descenso rápido y alarmas de latas.</li>
+            <li>🩹 <strong>Supervivencia real:</strong> Comer solo sacia hambre; para curar salud necesitás <strong>vendas (<code>3</code>)</strong>. Descansá (<code>Z</code>) en un lugar seguro.</li>
+          </ul>
+        </div>
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+          <button id="start-btn">JUGAR</button>
+          <button onclick="window.location.href='/editor.html'" style="background:#334155; color:#f8fafc;">🗺️ EDITOR DE CALLES</button>
+        </div>
+        <p class="controls-note">WASD mover · Mouse cámara suave · Espacio saltar · E interactuar · B menú construcción · T tutorial</p>
+      </div>
+    </div>
+
+    <!-- Death Screen -->
+    <div id="death-screen" class="hidden">
+      <div class="overlay-card death-card">
+        <h1>HAS MUERTO</h1>
+        <p id="death-reason">Te comieron los zombies.</p>
+        <p id="death-stats"></p>
+        <button id="restart-btn">VOLVER A INTENTAR</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
