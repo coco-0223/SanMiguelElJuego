@@ -80,6 +80,7 @@ export class RadioSystem {
       this.currentTrackIdx = 0;
       this._seekedThisTune = false;
       this.audio.src = this._getTrackUrl(st.tracks[0].file);
+      this.audio.muted = true;
       this.audio.volume = 0;
       this.isPlaying = true;
       this.audio.play().catch(() => {});
@@ -208,15 +209,18 @@ export class RadioSystem {
       this._tuneStation(targetStation);
     }
 
-    // Fade-in / Fade-out suave: si te alejás baja progresivamente hasta 0; si volvés a acercarte sube sin cortarse
+    // Fade-in / Fade-out suave + muted=true en silencio (iOS Safari ignora audio.volume=0 pero SÍ respeta audio.muted!)
     const fadeSpeed = targetVol < this.currentVol ? 2.4 : 4.5;
     this.currentVol += (targetVol - this.currentVol) * Math.min(1, dt * fadeSpeed);
-    this.audio.volume = Math.max(0, Math.min(1, this.currentVol));
+    const clampedVol = Math.max(0, Math.min(1, this.currentVol));
+    this.audio.volume = clampedVol;
 
-    // Mantener reproduciendo en silencio (volume = 0) cuando no estás en auto/negocio: así NUNCA tarda al volver a subir!
-    if (!targetStation && this.currentVol < 0.002) {
+    if (!targetStation && clampedVol < 0.008) {
       this.currentVol = 0;
       this.audio.volume = 0;
+      this.audio.muted = true;
+    } else if (clampedVol >= 0.008) {
+      this.audio.muted = false;
     }
 
     return { label, volume: this.currentVol };
