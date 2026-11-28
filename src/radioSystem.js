@@ -73,17 +73,16 @@ export class RadioSystem {
   unlock() {
     if (this.userInteracted) return;
     this.userInteracted = true;
-    // iOS Safari exige llamar audio.play() sincrónicamente dentro de un evento táctil/click
+    // Arrancar la radio silenciosa (volume=0) en el primer toque para que ya esté cargada e INSTANTÁNEA al subir al auto
     const st = this.getCarStation();
     if (st && st.tracks.length && !this.audio.src) {
+      this.activeStationId = st.id;
+      this.currentTrackIdx = 0;
+      this._seekedThisTune = false;
       this.audio.src = this._getTrackUrl(st.tracks[0].file);
       this.audio.volume = 0;
-      const p = this.audio.play();
-      if (p && p.then) {
-        p.then(() => {
-          if (!this.isPlaying) this.audio.pause();
-        }).catch(() => {});
-      }
+      this.isPlaying = true;
+      this.audio.play().catch(() => {});
     }
   }
 
@@ -214,8 +213,10 @@ export class RadioSystem {
     this.currentVol += (targetVol - this.currentVol) * Math.min(1, dt * fadeSpeed);
     this.audio.volume = Math.max(0, Math.min(1, this.currentVol));
 
+    // Mantener reproduciendo en silencio (volume = 0) cuando no estás en auto/negocio: así NUNCA tarda al volver a subir!
     if (!targetStation && this.currentVol < 0.002) {
-      this._stop();
+      this.currentVol = 0;
+      this.audio.volume = 0;
     }
 
     return { label, volume: this.currentVol };

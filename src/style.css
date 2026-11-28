@@ -746,3 +746,66 @@ button:hover {
     height: 108px !important;
   }
 }
+
+/* Fix franjas negras en PWA / iOS Safari apaisado: canvas siempre 100% edge-to-edge */
+html, body, #game-container {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+#game-container canvas {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  display: block !important;
+}
+
+/* Ocultar botón fullscreen si ya se abrió desde "Agregar a inicio" (PWA standalone) */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  #fullscreen-btn {
+    display: none !important;
+  }
+}
+
+/* Mobile apaisado ultra limpio: solo Nombre de Calle · Horario · Dinero arriba a la izq */
+@media (max-width: 960px) {
+  #zone-danger,
+  #weather-badge,
+  #status-pill,
+  #top-right-controls,
+  #zombies-badge {
+    display: none !important;
+  }
+  #zone-badge {
+    padding: 5px 12px !important;
+    font-size: 12px !important;
+    white-space: nowrap !important;
+    max-width: 68vw !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  #radio-pill {
+    top: 42px !important;
+    left: 10px !important;
+    transform: none !important;
+    font-size: 11px !important;
+    padding: 4px 10px !important;
+  }
+  #minimap-container, #minimap {
+    top: 8px !important;
+    right: 8px !important;
+    width: 78px !important;
+    height: 78px !important;
+  }
+  #interact-prompt {
+    bottom: 18px !important;
+    font-size: 11.5px !important;
+    padding: 6px 12px !important;
+    max-width: 48vw !important;
+  }
+}

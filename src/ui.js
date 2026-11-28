@@ -144,7 +144,13 @@ export class UI {
   update(player, world, building, gameTimeHours, dayCount, nearbyZombies, buildModeIdx, isRaining, periodLabel = 'Mañana', playerMoney = 500) {
     // Zone & weather
     const zone = getZoneInfo(player.x, player.z, world.osmMap);
-    this.zoneName.textContent = zone.name;
+    const hh = String(Math.floor(gameTimeHours)).padStart(2, '0');
+    const mm = String(Math.floor((gameTimeHours % 1) * 60)).padStart(2, '0');
+    if (window.innerWidth <= 960) {
+      this.zoneName.textContent = `${zone.name} · ${hh}:${mm} · $${playerMoney}`;
+    } else {
+      this.zoneName.textContent = zone.name;
+    }
     this.zoneDanger.textContent = zone.danger;
     this.zoneDanger.className = zone.dangerClass;
     this.weatherBadge.textContent = isRaining ? '🌧️ Lluvia' : '☀️ Despejado';
@@ -155,8 +161,6 @@ export class UI {
     this.compassDir.textContent = dirs[Math.round(deg / 45) % 8];
 
     // Time, Period, Money & flashlight battery
-    const hh = String(Math.floor(gameTimeHours)).padStart(2, '0');
-    const mm = String(Math.floor((gameTimeHours % 1) * 60)).padStart(2, '0');
     const batIcon = player.flashlightOn ? '🔦ON' : '🔦';
     this.timeDisplay.textContent = `Día ${dayCount} — ${hh}:${mm} (${periodLabel}) · 💵 $${playerMoney} · ${batIcon} ${Math.round(player.battery)}%`;
 

@@ -1199,8 +1199,8 @@ function setupTouchControls() {
         joyBase.style.top = `${t.clientY - 58}px`;
         joyBase.style.bottom = 'auto';
       } else if (!isLeft) {
-        if (t.clientY < window.innerHeight * 0.45 && lookId === null) {
-          // Upper-right zone (well above gesture pad!) rotates camera cleanly
+        if (t.clientY < window.innerHeight * 0.35 && lookId === null) {
+          // Upper-right 35% rotates camera cleanly; lower 65% is floating gesture pad
           lookId = t.identifier;
           lastLook = { x: t.clientX, y: t.clientY };
         } else if (t.clientY >= window.innerHeight * 0.52 && gestureId === null) {
@@ -1268,7 +1268,7 @@ function setupTouchControls() {
         const ang = Math.atan2(dy, dx);
         gestureKnob.style.transform = `translate(${Math.cos(ang) * dist}px, ${Math.sin(ang) * dist}px)`;
 
-        if (!gestureFired && dist >= 34) {
+        if (!gestureFired && dist >= 22) {
           gestureFired = true;
           if (Math.abs(dy) >= Math.abs(dx)) {
             if (dy < 0) {
@@ -1366,6 +1366,20 @@ document.getElementById('restart-btn').addEventListener('click', () => {
 });
 
 setupTouchControls();
+
+// Resize robusto para iOS Safari / PWA "Agregar a inicio" / rotación (elimina franjas negras)
+function syncViewportSize() {
+  if (!renderer || !camera) return;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+}
+window.addEventListener('resize', syncViewportSize);
+window.addEventListener('orientationchange', () => setTimeout(syncViewportSize, 180));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', syncViewportSize);
+setTimeout(syncViewportSize, 300);
 
 // Arrancar el juego de una sin pantalla de "Jugar / Editor de calles"
 isPlaying = true;
