@@ -2,24 +2,37 @@ const R2_BASE_URL = 'https://pub-b8afd0bc425d4e61b947683608034a7b.r2.dev';
 
 // Agregá más estaciones o más canciones en `tracks` a medida que subas .mp3 a Cloudflare R2
 export const RADIO_STATIONS = [
-  { id: 'off', name: 'Radio Apagada', band: 'OFF', tracks: [] },
+  { id: 'off', name: 'Radio Apagada', band: 'OFF', clockOffset: 0, tracks: [] },
   {
     id: 'fm_tribulato',
     name: 'FM 98.5 — Tribulato Hits',
     band: 'FM',
+    clockOffset: 0,
     tracks: [
       { title: 'Miami en Tribulato', file: 'Miami en Tribulato.mp3', duration: null },
+      { title: 'Sábado Manija', file: 'Sábado Manija (Estilo Referencia).mp3', duration: null },
       { title: 'Vértigo en el Oeste', file: 'Vértigo en el Oeste.mp3', duration: null },
+      { title: 'El Trueno Verde', file: 'El Trueno Verde.mp3', duration: null }
+    ]
+  },
+  {
+    id: 'fm_trueno',
+    name: 'FM 101.7 — Trueno Verde FM',
+    band: 'FM',
+    clockOffset: 215,
+    tracks: [
       { title: 'El Trueno Verde', file: 'El Trueno Verde.mp3', duration: null },
+      { title: 'Vértigo en el Oeste', file: 'Vértigo en el Oeste.mp3', duration: null },
+      { title: 'Miami en Tribulato', file: 'Miami en Tribulato.mp3', duration: null },
       { title: 'Sábado Manija', file: 'Sábado Manija (Estilo Referencia).mp3', duration: null }
     ]
   }
 ];
 
-// Negocios del barrio que tienen la radio prendida con volumen por distancia
+// Cada negocio sintoniza su propia estación (a veces coincide con tu auto, a veces escuchan otra!)
 const SHOP_RADIOS = [
   { name: 'Rocío Carnicería', x: 72, z: 13, stationId: 'fm_tribulato', maxDist: 16 },
-  { name: 'Kangaroo Gym', x: 194, z: -14, stationId: 'fm_tribulato', maxDist: 18 }
+  { name: 'Kangaroo Gym', x: 194, z: -14, stationId: 'fm_trueno', maxDist: 18 }
 ];
 
 export class RadioSystem {
@@ -87,7 +100,7 @@ export class RadioSystem {
     // Si hay múltiples temas con duración conocida, calcular qué tema y qué segundo suena ahora
     const knownDurations = station.tracks.map((t) => t.duration || 180);
     const totalDur = knownDurations.reduce((a, b) => a + b, 0);
-    const nowSec = (Date.now() / 1000) % totalDur;
+    const nowSec = ((Date.now() / 1000) + (station.clockOffset || 0)) % totalDur;
 
     let acc = 0;
     let targetIdx = 0;

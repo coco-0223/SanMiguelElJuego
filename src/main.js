@@ -128,6 +128,8 @@ function initGame() {
   }
   building = new BuildingManager(scene, world);
   zombies = new ZombieManager(scene, world);
+  if (!ui.zombiesEnabled && zombies.setEnabled) zombies.setEnabled(false);
+  else if (!ui.zombiesEnabled) zombies.zombies.forEach((z) => { z.mesh.visible = false; });
   player = new Player(camera, scene);
 
   timeSys = new TimeSystem(8.5);
@@ -1329,6 +1331,17 @@ document.getElementById('restart-btn').addEventListener('click', () => {
 });
 
 setupTouchControls();
+
+// Arrancar el juego de una sin pantalla de "Jugar / Editor de calles"
+isPlaying = true;
+ui.showPlaying();
+const unlockAudioOnce = () => {
+  sound.init();
+  if (radioSys) radioSys.unlock();
+};
+window.addEventListener('pointerdown', unlockAudioOnce, { once: true });
+window.addEventListener('keydown', unlockAudioOnce, { once: true });
+window.addEventListener('touchstart', unlockAudioOnce, { once: true });
 
 function animate(now) {
   requestAnimationFrame(animate);

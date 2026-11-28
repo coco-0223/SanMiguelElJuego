@@ -55,8 +55,12 @@ export class UI {
     this.tutorialToggleBtn = document.getElementById('tutorial-toggle-btn');
     this.zombiesToggleBtn = document.getElementById('zombies-toggle-btn');
     this.tutorialVisible = true;
-    this.zombiesEnabled = true;
+    this.zombiesEnabled = false;
     this.onToggleZombies = null;
+    if (this.zombiesToggleBtn) {
+      this.zombiesToggleBtn.textContent = '[P] Zombies: OFF';
+      this.zombiesToggleBtn.classList.add('off');
+    }
 
     this.tutorialToggleBtn.addEventListener('click', (e) => {
       e.stopPropagation();
