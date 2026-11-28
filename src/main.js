@@ -11,6 +11,7 @@ import { LivingWorld } from './livingWorld.js';
 import { RedZoneBuilder } from './redZoneBuilder.js';
 import { VehicleManager } from './vehicles.js';
 import { createSkySystem } from './skySystem.js';
+import { RadioSystem } from './radioSystem.js';
 
 const container = document.getElementById('game-container');
 const ui = new UI();
@@ -18,7 +19,7 @@ const ui = new UI();
 let renderer, scene, camera;
 let sunLight, hemiLight, rainSystem, skySystem;
 let world, loot, building, zombies, player;
-let timeSys, livingWorld, redBuilder, vehicleMgr;
+let timeSys, livingWorld, redBuilder, vehicleMgr, radioSys;
 let activeVehicle = null;
 
 let isPlaying = false;
@@ -133,6 +134,8 @@ function initGame() {
   livingWorld = new LivingWorld(scene);
   redBuilder = new RedZoneBuilder(scene, world);
   vehicleMgr = new VehicleManager(scene);
+  radioSys = new RadioSystem();
+  radioSys.unlock();
   activeVehicle = null;
 
   timeSys.onPeriodChange((period, d) => {
@@ -1084,6 +1087,13 @@ function updateFootballMode() {
   }
 }
 
+document.getElementById('radio-pill')?.addEventListener('click', () => {
+  if (activeVehicle && radioSys) {
+    const st = radioSys.cycleCarStation();
+    ui.notify(`📻 ${st.name}`);
+  }
+});
+
 document.addEventListener('keydown', (e) => {
   if (!player) return;
   player.keys[e.code] = true;
@@ -1096,6 +1106,11 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'Space' && world?.footballMatch?.playerInMatch) {
     player.keys['Space'] = false;
     world.footballMatch.userPass(player.x, player.z);
+    return;
+  }
+  if (e.code === 'KeyQ' && activeVehicle && radioSys) {
+    const st = radioSys.cycleCarStation();
+    ui.notify(`📻 ${st.name}`);
     return;
   }
   if (e.code === 'KeyE') handleInteract();
@@ -1350,6 +1365,18 @@ function animate(now) {
     if (livingWorld) livingWorld.update(dt, timeSys.currentPeriod.id, timeSys.hours, player, activeVehicle);
     if (world.interiorStreamer) world.interiorStreamer.update(player.x, player.z);
     if (world.iconicBuildings) world.iconicBuildings.update(totalTime, isNight, dt, player);
+    if (radioSys) {
+      const rState = radioSys.update(player.x, player.z, !!activeVehicle, dt);
+      const pill = document.getElementById('radio-pill');
+      if (pill) {
+        if (rState.label) {
+          pill.textContent = rState.label;
+          pill.classList.remove('hidden');
+        } else {
+          pill.classList.add('hidden');
+        }
+      }
+    }
     updateFootballMode();
 
     updateInteractionPrompt();
