@@ -1083,9 +1083,13 @@ function updateFootballMode() {
 
 document.getElementById('fullscreen-btn')?.addEventListener('click', () => {
   const el = document.documentElement;
-  if (!document.fullscreenElement && el.requestFullscreen) {
+  if (!el.requestFullscreen) {
+    ui.notify('📱 En iPhone/iPad: tocá Compartir (↑) → "Agregar a inicio" para abrirlo 100% pantalla completa.');
+    return;
+  }
+  if (!document.fullscreenElement) {
     el.requestFullscreen().catch(() => {});
-  } else if (document.fullscreenElement && document.exitFullscreen) {
+  } else if (document.exitFullscreen) {
     document.exitFullscreen().catch(() => {});
   }
 });

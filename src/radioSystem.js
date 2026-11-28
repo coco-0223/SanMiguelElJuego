@@ -48,15 +48,19 @@ export class RadioSystem {
     this.audio.volume = 0;
     this.currentVol = 0;
 
-    // Al cargar metadatos de un tema, saltar al segundo exacto del reloj global 24/7
-    this.audio.addEventListener('loadedmetadata', () => {
+    // Al cargar metadatos de un tema, saltar al segundo exacto del reloj global 24/7 (sin trabar el arranque)
+    this.audio.addEventListener('canplay', () => {
       const st = this._getStationById(this.activeStationId);
       if (!st || !st.tracks.length) return;
       const tr = st.tracks[this.currentTrackIdx];
       if (tr && !tr.duration && isFinite(this.audio.duration) && this.audio.duration > 1) {
         tr.duration = this.audio.duration;
       }
-      this._syncToLiveClock(st);
+      if (!this._seekedThisTune && isFinite(this.audio.duration) && this.audio.duration > 5) {
+        this._seekedThisTune = true;
+        const livePos = ((Date.now() / 1000) + (st.clockOffset || 0)) % this.audio.duration;
+        try { this.audio.currentTime = livePos; } catch {}
+      }
     });
 
     // Cuando termina un tema, pasar al siguiente del reloj continuo
@@ -132,16 +136,8 @@ export class RadioSystem {
 
     if (forceSwitch || this.currentTrackIdx !== targetIdx || this.audio.src !== targetUrl) {
       this.currentTrackIdx = targetIdx;
+      this._seekedThisTune = false;
       this.audio.src = targetUrl;
-    }
-
-    if (isFinite(this.audio.duration) && this.audio.duration > 1) {
-      const livePos = (Date.now() / 1000) % this.audio.duration;
-      if (Math.abs(this.audio.currentTime - livePos) > 2.0) {
-        try { this.audio.currentTime = livePos; } catch {}
-      }
-    } else if (offsetInTrack > 0 && this.audio.readyState >= 1) {
-      try { this.audio.currentTime = offsetInTrack; } catch {}
     }
 
     if (this.audio.paused && this.userInteracted) {
