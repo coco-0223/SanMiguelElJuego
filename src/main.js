@@ -10,12 +10,13 @@ import { TimeSystem } from './timeSystem.js';
 import { LivingWorld } from './livingWorld.js';
 import { RedZoneBuilder } from './redZoneBuilder.js';
 import { VehicleManager } from './vehicles.js';
+import { createSkySystem } from './skySystem.js';
 
 const container = document.getElementById('game-container');
 const ui = new UI();
 
 let renderer, scene, camera;
-let sunLight, hemiLight, rainSystem;
+let sunLight, hemiLight, rainSystem, skySystem;
 let world, loot, building, zombies, player;
 let timeSys, livingWorld, redBuilder, vehicleMgr;
 let activeVehicle = null;
@@ -85,7 +86,7 @@ function initGame() {
 
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
@@ -106,6 +107,7 @@ function initGame() {
   sunLight.shadow.camera.top = d;
   sunLight.shadow.camera.bottom = -d;
   scene.add(sunLight);
+  skySystem = createSkySystem(scene, sunLight);
 
   rainSystem = createRainSystem();
 
@@ -190,11 +192,18 @@ function updateDayNightAndWeather(dt) {
   scene.fog.color.copy(skyColor);
 
   const rainFogMult = isRaining ? 0.65 : 1.0;
-  scene.fog.near = THREE.MathUtils.lerp(4, 30, dayFactor) * rainFogMult;
-  scene.fog.far = THREE.MathUtils.lerp(24, 140, dayFactor) * rainFogMult;
+  scene.fog.near = THREE.MathUtils.lerp(10, 30, dayFactor) * rainFogMult;
+  scene.fog.far = THREE.MathUtils.lerp(62, 145, dayFactor) * rainFogMult;
 
-  sunLight.intensity = THREE.MathUtils.lerp(0.06, isRaining ? 0.75 : 1.35, dayFactor);
-  hemiLight.intensity = THREE.MathUtils.lerp(0.14, isRaining ? 0.55 : 0.8, dayFactor);
+  sunLight.intensity = THREE.MathUtils.lerp(0.08, isRaining ? 0.75 : 1.35, dayFactor);
+  hemiLight.intensity = THREE.MathUtils.lerp(0.18, isRaining ? 0.55 : 0.8, dayFactor);
+
+  if (skySystem && player) {
+    skySystem.update(dt, player.x, player.z, sunAngle, dayFactor, sunsetFactor, isRaining);
+  }
+  if (world && world.streetLighting && player) {
+    world.streetLighting.update(player.x, player.z, dayFactor);
+  }
 
   return dayFactor < 0.3;
 }
@@ -385,6 +394,10 @@ function updateInteractionPrompt() {
 }
 
 function handleInteract() {
+  if (world?.footballMatch?.playerInMatch) {
+    world.footballMatch.userShoot(player.x, player.z);
+    return;
+  }
   if (player.activeAction) return;
 
   // 0. Enter / Exit any sculpted San Miguel vehicle!
@@ -645,6 +658,10 @@ function getBridgeAnchorCandidate() {
 }
 
 function handlePrimaryAction() {
+  if (world?.footballMatch?.playerInMatch) {
+    world.footballMatch.userTackle(player);
+    return;
+  }
   if (player.activeAction) return;
   const mode = BUILD_MODES[buildModeIdx];
 
@@ -928,14 +945,159 @@ document.addEventListener('wheel', (e) => {
   lastBuildIdx = buildModeIdx;
 }, { passive: true });
 
+// ── Reloj & Clima Modal (Tecla T) ────────────────────────────────────────────
+let timeModalOpen = false;
+const timeModalEl = document.getElementById('time-modal');
+const timeSliderEl = document.getElementById('time-slider');
+const timeClockEl = document.getElementById('time-modal-clock');
+const timePeriodEl = document.getElementById('time-modal-period');
+const weatherClearBtn = document.getElementById('weather-clear-btn');
+const weatherRainBtn = document.getElementById('weather-rain-btn');
+
+function syncTimeModalUI() {
+  if (!timeSys) return;
+  timeSliderEl.value = (Math.round(timeSys.hours * 4) / 4).toFixed(2);
+  timeClockEl.textContent = timeSys.getFormattedTime();
+  timePeriodEl.textContent = `${timeSys.currentPeriod.label} · Día ${timeSys.day}`;
+  if (isRaining) {
+    weatherRainBtn.style.background = 'rgba(56,189,248,0.28)';
+    weatherRainBtn.style.borderColor = '#38bdf8';
+    weatherRainBtn.style.color = '#38bdf8';
+    weatherClearBtn.style.background = 'rgba(255,255,255,0.08)';
+    weatherClearBtn.style.borderColor = 'rgba(255,255,255,0.15)';
+    weatherClearBtn.style.color = '#f8fafc';
+  } else {
+    weatherClearBtn.style.background = 'rgba(20,184,166,0.28)';
+    weatherClearBtn.style.borderColor = '#5eead4';
+    weatherClearBtn.style.color = '#5eead4';
+    weatherRainBtn.style.background = 'rgba(255,255,255,0.08)';
+    weatherRainBtn.style.borderColor = 'rgba(255,255,255,0.15)';
+    weatherRainBtn.style.color = '#f8fafc';
+  }
+}
+
+function setGameHour(h) {
+  if (!timeSys) return;
+  const prevPeriod = timeSys.currentPeriod.id;
+  timeSys.hours = ((h % 24) + 24) % 24;
+  gameTimeHours = timeSys.hours;
+  const newPeriod = timeSys.getPeriod(timeSys.hours);
+  if (newPeriod.id !== prevPeriod) {
+    timeSys.currentPeriod = newPeriod;
+    if (livingWorld) livingWorld.onPeriodChanged(newPeriod.id);
+  }
+  syncTimeModalUI();
+}
+
+function setWeather(rain) {
+  isRaining = !!rain;
+  weatherTimer = 180;
+  if (rainSystem) rainSystem.visible = isRaining;
+  syncTimeModalUI();
+}
+
+function toggleTimeModal(forceState) {
+  if (!isPlaying && !timeModalOpen) return;
+  timeModalOpen = typeof forceState === 'boolean' ? forceState : !timeModalOpen;
+  if (timeModalOpen) {
+    if (document.pointerLockElement) document.exitPointerLock();
+    syncTimeModalUI();
+    timeModalEl.classList.remove('hidden');
+  } else {
+    timeModalEl.classList.add('hidden');
+  }
+}
+
+document.getElementById('time-modal-close')?.addEventListener('click', () => toggleTimeModal(false));
+timeSliderEl?.addEventListener('input', (e) => setGameHour(parseFloat(e.target.value)));
+document.querySelectorAll('.time-preset-btn').forEach((btn) => {
+  btn.addEventListener('click', () => setGameHour(parseFloat(btn.dataset.hour)));
+});
+weatherClearBtn?.addEventListener('click', () => setWeather(false));
+weatherRainBtn?.addEventListener('click', () => setWeather(true));
+
+// ── Modo Partido de Fútbol 7 vs 7 (Estadio Malvinas Argentinas) ──────────────
+const fbModalEl = document.getElementById('football-modal');
+const fbHudEl = document.getElementById('football-hud');
+const fbScoreEl = document.getElementById('fb-score-text');
+const fbStaminaPctEl = document.getElementById('fb-stamina-pct');
+const fbStaminaFillEl = document.getElementById('fb-stamina-fill');
+let fbModalOpen = false;
+
+function setSurvivalHudVisible(visible) {
+  const hud = document.getElementById('hud');
+  if (hud) hud.style.display = visible ? '' : 'none';
+}
+
+document.getElementById('fb-join-btn')?.addEventListener('click', () => {
+  fbModalOpen = false;
+  fbModalEl?.classList.add('hidden');
+  if (world?.footballMatch && player) {
+    world.footballMatch.joinMatch(player);
+    setSurvivalHudVisible(false);
+    fbHudEl?.classList.remove('hidden');
+    ui.notify('⚽ ¡Entraste a jugar para San Miguel! Espacio/Tap: Pase · E/↑: Patear · Click/↓: Entrada');
+  }
+});
+
+document.getElementById('fb-decline-btn')?.addEventListener('click', () => {
+  fbModalOpen = false;
+  fbModalEl?.classList.add('hidden');
+  if (world?.footballMatch) world.footballMatch.promptDismissed = true;
+});
+
+document.getElementById('fb-leave-btn')?.addEventListener('click', () => {
+  if (world?.footballMatch) world.footballMatch.leaveMatch();
+  fbHudEl?.classList.add('hidden');
+  setSurvivalHudVisible(true);
+});
+
+function updateFootballMode() {
+  const match = world?.footballMatch;
+  if (!match || !player) return;
+
+  if (!world.onFootballGoal) {
+    world.onFootballGoal = (team, h, a) => {
+      ui.notify(`⚽ ¡GOOOOL DE ${team.toUpperCase()}! (${h} - ${a})`);
+    };
+  }
+
+  // Preguntar "¿Querés jugar?" al pisar el césped
+  if (!match.playerInMatch && !match.promptDismissed && !fbModalOpen && !activeVehicle && match.isPlayerOnPitch(player.x, player.z)) {
+    fbModalOpen = true;
+    if (document.pointerLockElement) document.exitPointerLock();
+    fbModalEl?.classList.remove('hidden');
+  }
+
+  if (match.playerInMatch) {
+    // Sin sed, hambre, energía ni daño durante el partido
+    player.hunger = 100;
+    player.thirst = 100;
+    player.rest = 100;
+    player.energy = 100;
+    player.health = 100;
+
+    if (fbScoreEl) fbScoreEl.textContent = `SAN MIGUEL ${match.scoreHome} - ${match.scoreAway} VISITANTE`;
+    const pct = Math.round(match.stamina);
+    if (fbStaminaPctEl) fbStaminaPctEl.textContent = `${pct}%`;
+    if (fbStaminaFillEl) fbStaminaFillEl.style.width = `${pct}%`;
+  }
+}
+
 document.addEventListener('keydown', (e) => {
   if (!player) return;
   player.keys[e.code] = true;
 
-  if (e.code === 'KeyT') { ui.toggleTutorial(); return; }
+  if (e.code === 'KeyT') { toggleTimeModal(); return; }
+  if (e.code === 'Escape' && timeModalOpen) { toggleTimeModal(false); return; }
   if (e.code === 'KeyP') { ui.toggleZombies(); return; }
-  if (!isPlaying) return;
+  if (!isPlaying || timeModalOpen) return;
 
+  if (e.code === 'Space' && world?.footballMatch?.playerInMatch) {
+    player.keys['Space'] = false;
+    world.footballMatch.userPass(player.x, player.z);
+    return;
+  }
   if (e.code === 'KeyE') handleInteract();
   else if (e.code === 'KeyR') handleSecondaryAction();
   else if (e.code === 'KeyB') {
@@ -1109,9 +1271,13 @@ function setupTouchControls() {
         const elapsed = performance.now() - gestureOrigin.time;
         const dist = Math.hypot(t.clientX - gestureOrigin.x, t.clientY - gestureOrigin.y);
         if (!gestureFired && dist < 20 && elapsed < 280 && player) {
-          // Single quick TAP -> JUMP!
-          player.keys['Space'] = true;
-          setTimeout(() => { if (player) player.keys['Space'] = false; }, 140);
+          // Single quick TAP -> JUMP (o PASE en partido de fútbol)
+          if (world?.footballMatch?.playerInMatch) {
+            world.footballMatch.userPass(player.x, player.z);
+          } else {
+            player.keys['Space'] = true;
+            setTimeout(() => { if (player) player.keys['Space'] = false; }, 140);
+          }
         }
         gestureId = null;
         gestureKnob.style.transform = 'translate(0, 0)';
@@ -1181,8 +1347,10 @@ function animate(now) {
       ? zombies.update(dt, player, player.noiseLevel, isNight, (m, t) => ui.notify(m, t))
       : 0;
 
-    if (livingWorld) livingWorld.update(dt, timeSys.currentPeriod.id, timeSys.hours);
+    if (livingWorld) livingWorld.update(dt, timeSys.currentPeriod.id, timeSys.hours, player, activeVehicle);
     if (world.interiorStreamer) world.interiorStreamer.update(player.x, player.z);
+    if (world.iconicBuildings) world.iconicBuildings.update(totalTime, isNight, dt, player);
+    updateFootballMode();
 
     updateInteractionPrompt();
     ui.update(

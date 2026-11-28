@@ -238,7 +238,7 @@ export class LivingWorld {
     notify(greetings[npc.trait] || greetings.buena_onda);
   }
 
-  update(dt, periodId, currentHours = 10) {
+  update(dt, periodId, currentHours = 10, player = null, activeVehicle = null) {
     this.elapsed += dt;
     const activeLimit = this._getActiveNpcCountForHour(currentHours);
     const roamWaypoints = [
@@ -305,7 +305,40 @@ export class LivingWorld {
         }
       }
 
-      npc.char.updateAnimation(this.elapsed, dt, isWalking ? 'walk' : 'idle');
+      // Esquivar autos: NUNCA se pueden atropellar NPCs — se corren rápido si se acerca un auto
+      let dodgingCar = false;
+      if (activeVehicle) {
+        const cdx = npc.x - activeVehicle.x;
+        const cdz = npc.z - activeVehicle.z;
+        const cdist = Math.hypot(cdx, cdz);
+        if (cdist < 8.5 && cdist > 0.001) {
+          dodgingCar = true;
+          const pushSpeed = cdist < 4.0 ? 11.0 : 6.5;
+          npc.x += (cdx / cdist) * pushSpeed * dt;
+          npc.z += (cdz / cdist) * pushSpeed * dt;
+          if (cdist < 3.1) {
+            npc.x = activeVehicle.x + (cdx / cdist) * 3.15;
+            npc.z = activeVehicle.z + (cdz / cdist) * 3.15;
+          }
+          npc.rotY = Math.atan2(cdx, cdz);
+        }
+      }
+
+      // Colisión sólida con el jugador a pie (no se pueden atravesar)
+      if (player && !player.inCar) {
+        const pdx = player.x - npc.x;
+        const pdz = player.z - npc.z;
+        const pdist = Math.hypot(pdx, pdz);
+        if (pdist < 0.85 && pdist > 0.001) {
+          const push = (0.85 - pdist);
+          player.x += (pdx / pdist) * push * 0.65;
+          player.z += (pdz / pdist) * push * 0.65;
+          npc.x -= (pdx / pdist) * push * 0.35;
+          npc.z -= (pdz / pdist) * push * 0.35;
+        }
+      }
+
+      npc.char.updateAnimation(this.elapsed, dt, (isWalking || dodgingCar) ? 'walk' : 'idle');
       npc.mesh.position.set(npc.x, 0.12, npc.z);
       npc.mesh.rotation.y = npc.rotY;
     }

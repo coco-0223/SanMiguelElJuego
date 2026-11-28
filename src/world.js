@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { buildSanMiguelNeighborhood, getSanMiguelStreetName, SAN_MIGUEL_STREETS } from './sanMiguelBlock.js';
 import { SimsInteriorStreamer } from './simsInteriors.js';
+import { buildIconicSanMiguelBuildings } from './iconicBuildings.js';
+import { buildStreetLightingSystem } from './streetLights.js';
 
 export const WORLD_HALF = 640;
 
@@ -26,6 +28,8 @@ export class World {
     this._buildCity();
     this._buildForest();
     this._buildEnvironmentDetails();
+    this.iconicBuildings = buildIconicSanMiguelBuildings(this);
+    this.streetLighting = buildStreetLightingSystem(this.scene);
   }
 
   _buildEnvironmentDetails() {

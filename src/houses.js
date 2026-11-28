@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { overlapsIconicBuilding } from './iconicBuildings.js';
 import {
   flatMat,
   makeWindowMat,
@@ -244,6 +245,7 @@ export function buildRosettiHome(world, cx, cz) {
  * style: 'green' | 'corner2story' | 'brick' | 'cream'
  */
 export function buildNiceHouse(world, cx, cz, w, d, style = 'cream', rotY = 0) {
+  if (overlapsIconicBuilding(cx, cz, w, d)) return;
   const group = new THREE.Group();
   group.position.set(cx, 0, cz);
   group.rotation.y = rotY;

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ZURVIVAL — Editor de Mundo (City Builder)</title>
+    <title>San Miguel El Juego — Editor de Mapa 2D</title>
     <style>
       * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
       body {
@@ -18,45 +18,34 @@
         left: 10px;
         right: 10px;
         display: flex;
-        flex-direction: column;
-        gap: 6px;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
         background: rgba(15, 23, 42, 0.94);
         border: 1px solid rgba(255, 255, 255, 0.14);
         border-radius: 12px;
-        padding: 9px 12px;
+        padding: 10px 14px;
         z-index: 10;
-        backdrop-filter: blur(6px);
-      }
-      .row {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 6px;
+        backdrop-filter: blur(8px);
       }
       .title {
         font-weight: 800;
         color: #5eead4;
-        letter-spacing: 0.6px;
+        letter-spacing: 0.5px;
         margin-right: 6px;
-        font-size: 13px;
+        font-size: 13.5px;
       }
-      .label { font-size: 11px; opacity: 0.75; margin-left: 4px; }
-      button, input[type="text"], input[type="number"] {
+      button {
         background: rgba(255, 255, 255, 0.08);
         color: #f8fafc;
         border: 1px solid rgba(255, 255, 255, 0.16);
         border-radius: 7px;
-        padding: 5px 9px;
-        font-size: 11.5px;
+        padding: 6px 11px;
+        font-size: 12px;
         font-weight: 600;
         cursor: pointer;
       }
       button:hover { background: rgba(255, 255, 255, 0.16); }
-      button.active {
-        background: rgba(20, 184, 166, 0.35);
-        border-color: #5eead4;
-        color: #5eead4;
-      }
       button.primary {
         background: #14b8a6;
         color: #042f2e;
@@ -65,17 +54,24 @@
       }
       button.primary:hover { background: #2dd4bf; }
       button.danger { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
-      input[type="text"] { width: 135px; cursor: text; }
-      input[type="number"] { width: 62px; cursor: text; }
+      #selected-info {
+        font-size: 12px;
+        color: #fde047;
+        font-weight: 700;
+        padding: 4px 10px;
+        background: rgba(234, 179, 8, 0.14);
+        border: 1px solid rgba(234, 179, 8, 0.35);
+        border-radius: 7px;
+      }
       #status {
         position: fixed;
         bottom: 12px;
         left: 12px;
-        background: rgba(15, 23, 42, 0.9);
+        background: rgba(15, 23, 42, 0.92);
         border: 1px solid rgba(255, 255, 255, 0.12);
         border-radius: 8px;
-        padding: 7px 12px;
-        font-size: 11.5px;
+        padding: 8px 13px;
+        font-size: 12px;
         color: #cbd5e1;
         z-index: 10;
       }
@@ -83,48 +79,28 @@
         display: block;
         width: 100vw;
         height: 100vh;
-        cursor: crosshair;
+        cursor: grab;
       }
+      canvas.dragging { cursor: grabbing; }
     </style>
   </head>
   <body>
     <div id="toolbar">
-      <div class="row">
-        <span class="title">🗺️ ZURVIVAL BUILDER</span>
-        <button id="tool-oneway" class="active">🛣️ 1 Mano (7.5m)</button>
-        <button id="tool-twoway">🛣️ Doble Mano (10m)</button>
-        <button id="tool-avenue">🛣️ Avenida (15m)</button>
-        <button id="tool-alley">🚶 Pasaje (5m)</button>
-        <input id="street-name" type="text" placeholder="Nombre de calle" value="Rosetti" />
-        <button id="tool-erase" class="danger">🧹 Borrar (Click)</button>
-        <button id="btn-bg">🖼️ Calcar mapa</button>
-        <input id="bg-file" type="file" accept="image/*" style="display:none" />
-        <button id="btn-export">⬇️ Exportar JSON</button>
-        <button id="btn-import">⬆️ Importar</button>
-        <input id="import-file" type="file" accept=".json" style="display:none" />
-        <button id="btn-undo">↩ Deshacer</button>
-        <button id="btn-clear" class="danger">🗑️ Limpiar</button>
-        <button id="btn-save-play" class="primary" style="margin-left:auto">💾 GUARDAR Y JUGAR 3D</button>
-      </div>
-      <div class="row">
-        <span class="label">ASSETS:</span>
-        <button id="tool-wall">🧱 Pared (Drag)</button>
-        <button id="tool-house1">🏠 Casa 1 Piso</button>
-        <button id="tool-house2">🏡 Casa 2 Pisos</button>
-        <button id="tool-house3">🏢 Casa 3 Pisos</button>
-        <button id="tool-building">🏙️ Edificio</button>
-        <button id="tool-lamp">💡 Farol de Luz</button>
-        <button id="tool-park">🌿 Plaza (Drag)</button>
-        <span class="label">Altura (m):</span>
-        <input id="asset-height" type="number" min="1" max="40" step="0.5" value="3.5" />
-      </div>
+      <span class="title">🗺️ SAN MIGUEL EL JUEGO — EDITOR 2D</span>
+      <span id="selected-info">Seleccioná un edificio icónico para moverlo</span>
+      <button id="btn-rotate">↻ Rotar 90° (R)</button>
+      <button id="btn-center">🎯 Centrar Mapa</button>
+      <button id="btn-copy">📋 Copiar Coordenadas</button>
+      <button id="btn-reset" class="danger">↺ Resetear</button>
+      <button id="btn-save" class="primary" style="margin-left:auto">💾 GUARDAR EN EL JUEGO</button>
+      <button id="btn-play">▶ Abrir 3D</button>
     </div>
 
     <div id="status">
-      <strong>Click izq + Arrastrar:</strong> Calles / Paredes / Plazas ·
-      <strong>Click izq:</strong> Casas / Edificios / Faroles / Borrar ·
-      <strong>Shift:</strong> Recto 45°/90° ·
-      <strong>Click der + Arrastrar:</strong> Mover mapa ·
+      <strong>Click izq + Arrastrar sobre edificio:</strong> Mover ·
+      <strong>Mantener SHIFT:</strong> Imán a calle/vereda o edificio (sin superponer) ·
+      <strong>Tecla R:</strong> Rotar 90° ·
+      <strong>Arrastrar fondo / Click der:</strong> Mover cámara ·
       <strong>Rueda:</strong> Zoom
     </div>
 

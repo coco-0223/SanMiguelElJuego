@@ -26,6 +26,35 @@ export function getCurveOffset(z) {
   return -Math.pow(t, 1.35) * 48;
 }
 
+export function getCurveSlope(z) {
+  if (z <= 184) return 0;
+  const t = (z - 184) / 368;
+  return -(1.35 * 48 / 368) * Math.pow(t, 0.35);
+}
+
+export function getCurveAngle(z) {
+  return Math.atan2(getCurveSlope(z), 1);
+}
+
+export function isPointOnAsphalt(x, z, margin = 0) {
+  const curve = getCurveOffset(z);
+  const rocaX = SAN_MIGUEL_STREETS.rocaBaseX + curve;
+  const espanaX = SAN_MIGUEL_STREETS.espanaBaseX + curve;
+  const tribX = SAN_MIGUEL_STREETS.tribulatoX;
+
+  if (z >= -100 && z <= 570) {
+    if (Math.abs(x - rocaX) < 5.5 + margin) return true;
+    if (Math.abs(x - espanaX) < 5.5 + margin) return true;
+    if (Math.abs(x - tribX) < 10.0 + margin) return true;
+  }
+  for (const st of GREEN_STREETS) {
+    if (Math.abs(z - st.z) < st.width / 2 + margin && x >= rocaX - 6 && x <= tribX + 10) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export const GREEN_STREETS = [
   { name: 'DORREGO', z: -88, width: 10 },
   { name: 'ROSETTI', z: 0, width: 10 },
@@ -250,10 +279,15 @@ export function buildSanMiguelNeighborhood(world) {
       buildNiceHouse(world, ox + c, bz - 31, 9.5, 8.5, styles[idx % styles.length], Math.PI);
       buildNiceHouse(world, ox + c, bz + 31, 9.5, 8.5, styles[(idx + 3) % styles.length], 0);
     }
-    buildNiceHouse(world, rocaX + 14, bz - 10, 9.5, 8.5, styles[(idx + 1) % styles.length], -Math.PI / 2);
-    buildNiceHouse(world, rocaX + 14, bz + 10, 9.5, 8.5, styles[(idx + 4) % styles.length], -Math.PI / 2);
-    buildNiceHouse(world, espanaX - 14, bz - 10, 9.5, 8.5, styles[(idx + 2) % styles.length], Math.PI / 2);
-    buildNiceHouse(world, espanaX - 14, bz + 10, 9.5, 8.5, styles[(idx + 5) % styles.length], Math.PI / 2);
+    for (const hz of [bz - 10, bz + 10]) {
+      const cH = getCurveOffset(hz);
+      const ang = getCurveAngle(hz);
+      const rX = SAN_MIGUEL_STREETS.rocaBaseX + cH;
+      const eX = SAN_MIGUEL_STREETS.espanaBaseX + cH;
+      buildNiceHouse(world, rX + 15.0, hz, 9.5, 8.5, styles[(idx + 1) % styles.length], -Math.PI / 2 + ang);
+      buildNiceHouse(world, eX - 15.0, hz, 9.5, 8.5, styles[(idx + 2) % styles.length], Math.PI / 2 + ang);
+      idx += 2;
+    }
 
     const midET = (espanaX + tribX) / 2;
     const innerET = new THREE.Mesh(new THREE.PlaneGeometry(68, 52), grassMat);
@@ -279,7 +313,9 @@ export function buildSanMiguelNeighborhood(world) {
     }
     for (const ez of [bz - 24, bz, bz + 24]) {
       if (bz === 230 && ez >= 0) continue; // keep Cathedral plaza clear!
-      buildNiceHouse(world, espanaX + 15, ez, 9.5, 9.0, styles[idx++ % styles.length], -Math.PI / 2);
+      const eX = SAN_MIGUEL_STREETS.espanaBaseX + getCurveOffset(ez);
+      const ang = getCurveAngle(ez);
+      buildNiceHouse(world, eX + 15.4, ez, 9.5, 9.0, styles[idx++ % styles.length], -Math.PI / 2 + ang);
     }
 
     for (const lx of [espanaX + 7, tribX - 12]) {
