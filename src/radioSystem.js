@@ -44,7 +44,7 @@ export class RadioSystem {
     this.userInteracted = false;
 
     this.audio = new Audio();
-    this.audio.preload = 'metadata';
+    this.audio.preload = 'auto';
     this.audio.volume = 0;
     this.currentVol = 0;
 
@@ -67,7 +67,20 @@ export class RadioSystem {
   }
 
   unlock() {
+    if (this.userInteracted) return;
     this.userInteracted = true;
+    // iOS Safari exige llamar audio.play() sincrónicamente dentro de un evento táctil/click
+    const st = this.getCarStation();
+    if (st && st.tracks.length && !this.audio.src) {
+      this.audio.src = this._getTrackUrl(st.tracks[0].file);
+      this.audio.volume = 0;
+      const p = this.audio.play();
+      if (p && p.then) {
+        p.then(() => {
+          if (!this.isPlaying) this.audio.pause();
+        }).catch(() => {});
+      }
+    }
   }
 
   _getStationById(id) {

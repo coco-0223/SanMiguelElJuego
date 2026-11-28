@@ -256,7 +256,9 @@ export class VehicleManager {
         }
         v.speed = Math.max(-13, Math.min(v.maxSpeed, v.speed));
 
-        steerInput = (player.keys['KeyA'] ? 1 : 0) - (player.keys['KeyD'] ? 1 : 0);
+        steerInput = (typeof player.analogSteer === 'number' && player.analogSteer !== 0)
+          ? player.analogSteer
+          : ((player.keys['KeyA'] ? 1 : 0) - (player.keys['KeyD'] ? 1 : 0));
         if (Math.abs(v.speed) > 0.25) {
           v.rotY += steerInput * (v.isBus ? 1.55 : 2.15) * dt * Math.sign(v.speed);
           player.noiseLevel = Math.max(player.noiseLevel, 1.3);

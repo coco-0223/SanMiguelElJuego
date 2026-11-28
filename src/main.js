@@ -1054,7 +1054,8 @@ function updateFootballMode() {
 
   if (!world.onFootballGoal) {
     world.onFootballGoal = (team, h, a) => {
-      ui.notify(`⚽ ¡GOOOOL DE ${team.toUpperCase()}! (${h} - ${a})`);
+      // Solo notificar si el jugador está jugando el partido
+      if (match.playerInMatch) ui.notify(`⚽ ¡GOL DE ${team.toUpperCase()}! (${h} - ${a})`);
     };
   }
 
@@ -1181,6 +1182,7 @@ function setupTouchControls() {
   document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
   document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
 
+  let carForwardLocked = false;
   container.addEventListener('touchstart', (e) => {
     if (!isPlaying) return;
     e.preventDefault();
@@ -1219,15 +1221,37 @@ function setupTouchControls() {
         const ang = Math.atan2(dy, dx);
         joyKnob.style.transform = `translate(${Math.cos(ang) * dist}px, ${Math.sin(ang) * dist}px)`;
 
-        player.keys['KeyW'] = dy < -12;
-        player.keys['KeyS'] = dy > 12;
-
         if (player.inCar) {
-          // Wider ±28° straight-ahead deadzone for smooth car steering!
-          const steerThreshold = Math.max(20, Math.abs(dy) * 0.55);
-          player.keys['KeyA'] = dx < -steerThreshold;
-          player.keys['KeyD'] = dx > steerThreshold;
+          // Manejo 3 zonas (Verde: derecho, Naranja: dobla poquito, Rojo: dobla full) + acelerador locked
+          if (dy < -14) carForwardLocked = true;
+          if (dy > 24) carForwardLocked = false;
+
+          const degFromUp = Math.abs(Math.atan2(dx, -dy) * 180 / Math.PI);
+          if (carForwardLocked && dy <= 24) {
+            player.keys['KeyW'] = true;
+            player.keys['KeyS'] = false;
+            if (degFromUp <= 16) {
+              player.analogSteer = 0; // Zona Verde: solo adelante
+            } else if (degFromUp <= 48) {
+              player.analogSteer = dx < 0 ? 0.35 : -0.35; // Zona Naranja: dobla poquito
+            } else {
+              player.analogSteer = dx < 0 ? 1.0 : -1.0; // Zona Roja: dobla full
+            }
+          } else if (dy > 24) {
+            player.keys['KeyW'] = false;
+            player.keys['KeyS'] = true;
+            player.analogSteer = Math.abs(dx) > 18 ? (dx < 0 ? 0.7 : -0.7) : 0;
+          } else {
+            player.keys['KeyW'] = false;
+            player.keys['KeyS'] = false;
+            player.analogSteer = 0;
+          }
+          player.keys['KeyA'] = false;
+          player.keys['KeyD'] = false;
         } else {
+          player.analogSteer = 0;
+          player.keys['KeyW'] = dy < -12;
+          player.keys['KeyS'] = dy > 12;
           player.keys['KeyA'] = dx < -12;
           player.keys['KeyD'] = dx > 12;
         }
@@ -1257,7 +1281,12 @@ function setupTouchControls() {
             }
           } else {
             if (dx > 0) {
-              buildModeIdx = buildModeIdx === 0 ? lastBuildIdx : (buildModeIdx % (BUILD_MODES.length - 1)) + 1;
+              if (buildModeIdx === 0) {
+                buildModeIdx = lastBuildIdx || 1;
+              } else {
+                buildModeIdx = 0;
+                building.clearBridgeAnchor();
+              }
             } else {
               player.toggleFlashlight((m, ty) => ui.notify(m, ty));
             }
@@ -1277,11 +1306,13 @@ function setupTouchControls() {
     for (const t of e.changedTouches) {
       if (t.identifier === joyId) {
         joyId = null;
+        carForwardLocked = false;
         joyKnob.style.transform = 'translate(0, 0)';
         joyBase.style.left = '36px';
         joyBase.style.top = 'auto';
         joyBase.style.bottom = '110px';
         if (player) {
+          player.analogSteer = 0;
           player.keys['KeyW'] = player.keys['KeyS'] = player.keys['KeyA'] = player.keys['KeyD'] = player.keys['ShiftLeft'] = false;
         }
       } else if (t.identifier === gestureId) {
