@@ -709,3 +709,40 @@ button:hover {
   #minimap { width: 110px; height: 110px; top: 54px; right: 10px; }
   #tutorial-panel { width: 220px; font-size: 11px; top: 54px; left: 10px; }
 }
+
+/* Modo limpio: sin barras de hambre/sed/sueño/energía, sin hotbar de ítems y HUD compacto */
+#stats-panel,
+#hotbar,
+#tutorial-panel,
+#tutorial-toggle-btn,
+#zombies-toggle-btn {
+  display: none !important;
+}
+
+@media (max-width: 960px) {
+  #top-bar {
+    gap: 6px !important;
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+  }
+  #status-pill {
+    max-width: 52vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 4px 10px !important;
+    font-size: 11px !important;
+  }
+  #touch-joystick {
+    left: 16px !important;
+    bottom: 16px !important;
+    width: 96px !important;
+    height: 96px !important;
+  }
+  #touch-gesture-pad {
+    right: 16px !important;
+    bottom: 16px !important;
+    width: 108px !important;
+    height: 108px !important;
+  }
+}

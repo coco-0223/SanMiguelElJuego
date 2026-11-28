@@ -2,7 +2,11 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="/manifest.json" />
     <title>San Miguel El Juego</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -197,6 +201,9 @@
         </div>
       </div>
     </div>
+
+    <!-- Fullscreen Button (Android/PC) -->
+    <button id="fullscreen-btn" title="Pantalla Completa" style="position:fixed; top:10px; right:10px; background:rgba(15,23,42,0.82); border:1px solid rgba(255,255,255,0.2); color:#f8fafc; border-radius:8px; padding:5px 9px; font-size:13px; font-weight:700; cursor:pointer; z-index:48;">⛶</button>
 
     <!-- Radio HUD Pill (Auto y Negocios) -->
     <button id="radio-pill" class="hidden" style="position:fixed; top:56px; left:50%; transform:translateX(-50%); background:rgba(15,23,42,0.88); border:1px solid rgba(56,189,248,0.45); color:#e0f2fe; border-radius:999px; padding:5px 14px; font-size:12px; font-weight:700; cursor:pointer; z-index:42; backdrop-filter:blur(6px);">

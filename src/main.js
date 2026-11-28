@@ -114,18 +114,9 @@ function initGame() {
 
   world = new World(scene);
   loot = new LootManager(scene);
-  // Spawn themed loot registered by custom buildings (like Rocío Carnicería & Granja)
-  for (const s of world.lootSpawns || []) {
-    const typeMap = {
-      weapon_melee: 'crowbar',
-      food_fresh: 'food',
-      food_pantry: 'food',
-      drink: 'water',
-      resource_fuel: 'wood'
-    };
-    const itemType = typeMap[s.category] || 'food';
-    loot.spawnItem(itemType, s.position.x, s.position.z, s.y || 0.5);
-  }
+  // Desactivar ítems recolectables en el piso por ahora
+  for (const it of loot.items) { if (it.mesh) scene.remove(it.mesh); }
+  loot.items.length = 0;
   building = new BuildingManager(scene, world);
   zombies = new ZombieManager(scene, world);
   if (!ui.zombiesEnabled && zombies.setEnabled) zombies.setEnabled(false);
@@ -1089,6 +1080,15 @@ function updateFootballMode() {
   }
 }
 
+document.getElementById('fullscreen-btn')?.addEventListener('click', () => {
+  const el = document.documentElement;
+  if (!document.fullscreenElement && el.requestFullscreen) {
+    el.requestFullscreen().catch(() => {});
+  } else if (document.fullscreenElement && document.exitFullscreen) {
+    document.exitFullscreen().catch(() => {});
+  }
+});
+
 document.getElementById('radio-pill')?.addEventListener('click', () => {
   if (activeVehicle && radioSys) {
     const st = radioSys.cycleCarStation();
@@ -1374,6 +1374,13 @@ function animate(now) {
     const nearby = ui.zombiesEnabled
       ? zombies.update(dt, player, player.noiseLevel, isNight, (m, t) => ui.notify(m, t))
       : 0;
+
+    // Desactivar mecánicas de hambre, sed, sueño y energía por ahora
+    player.hunger = 100;
+    player.thirst = 100;
+    player.rest = 100;
+    player.stamina = 100;
+    player.health = 100;
 
     if (livingWorld) livingWorld.update(dt, timeSys.currentPeriod.id, timeSys.hours, player, activeVehicle);
     if (world.interiorStreamer) world.interiorStreamer.update(player.x, player.z);
