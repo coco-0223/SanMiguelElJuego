@@ -247,7 +247,7 @@ export function buildRosettiHome(world, cx, cz) {
 export function buildNiceHouse(world, cx, cz, w, d, style = 'cream', rotY = 0) {
   if (overlapsIconicBuilding(cx, cz, w, d)) return;
   const group = new THREE.Group();
-  group.position.set(cx, 0, cz);
+  group.position.set(cx, 0.22, cz);
   group.rotation.y = rotY;
 
   const isTwoStory = style === 'corner2story';
@@ -347,16 +347,7 @@ export function buildNiceHouse(world, cx, cz, w, d, style = 'cream', rotY = 0) {
     });
   }
 
-  // Front wrought-iron fence with stone/concrete pillars
-  const fence = new THREE.Mesh(new THREE.BoxGeometry(w, 0.95, 0.12), MATS.fenceDark);
-  fence.position.set(0, 0.48, d / 2 + 1.25);
-  group.add(fence);
-  for (const px of [-w / 2, 0, w / 2]) {
-    if (px === 0) continue;
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.4, 0.38), MATS.concrete);
-    pillar.position.set(px, 0.7, d / 2 + 1.25);
-    group.add(pillar);
-  }
+  // Sin paredón/reja frontal: ese espacio ahora es vereda libre hasta la puerta!
 
   // Walkable roof
   const roofY = h + 0.4;

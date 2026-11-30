@@ -285,7 +285,7 @@ export function buildIconicSanMiguelBuildings(world) {
   // =========================================================================
   function buildCatedral(wx, wz, rotY) {
     const group = new THREE.Group();
-    group.position.set(wx, 0, wz);
+    group.position.set(wx, 0.22, wz);
     group.rotation.y = rotY;
 
     const wallExtMat = new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.8 });
@@ -528,7 +528,7 @@ export function buildIconicSanMiguelBuildings(world) {
   // =========================================================================
   function buildCasaMunicipal(wx, wz, rotY) {
     const group = new THREE.Group();
-    group.position.set(wx, 0, wz);
+    group.position.set(wx, 0.22, wz);
     group.rotation.y = rotY;
 
     const facadeMat = new THREE.MeshStandardMaterial({ color: 0xeadfcd, roughness: 0.78 });
@@ -619,7 +619,7 @@ export function buildIconicSanMiguelBuildings(world) {
   // =========================================================================
   function buildHospitalLarcade(wx, wz, rotY) {
     const group = new THREE.Group();
-    group.position.set(wx, 0, wz);
+    group.position.set(wx, 0.22, wz);
     group.rotation.y = rotY;
 
     const wallMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.72 });
@@ -710,7 +710,7 @@ export function buildIconicSanMiguelBuildings(world) {
   // =========================================================================
   function buildEstacionSanMiguel(wx, wz, rotY) {
     const group = new THREE.Group();
-    group.position.set(wx, 0, wz);
+    group.position.set(wx, 0.22, wz);
     group.rotation.y = rotY;
 
     const concreteMat = new THREE.MeshStandardMaterial({ color: 0xb0b8c1, roughness: 0.88 });
@@ -812,7 +812,7 @@ export function buildIconicSanMiguelBuildings(world) {
   // =========================================================================
   function buildColegioCASM(wx, wz, rotY) {
     const group = new THREE.Group();
-    group.position.set(wx, 0, wz);
+    group.position.set(wx, 0.22, wz);
     group.rotation.y = rotY;
 
     const wallMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.78 });

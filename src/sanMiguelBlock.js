@@ -20,6 +20,8 @@ import {
   buildDetailedRosettiSidewalk
 } from './rosettiStreet.js';
 
+export const SIDEWALK_Y = 0.22;
+
 export function getCurveOffset(z) {
   if (z <= 184) return 0;
   const t = (z - 184) / 368;
@@ -108,6 +110,52 @@ export function getSanMiguelStreetName(x, z) {
   return { name: 'SAN MIGUEL (BARRIO)', danger: 'Riesgo Medio', dangerClass: 'danger-med' };
 }
 
+export function getGroundHeightAt(x, z) {
+  if (z < -104) return 0; // Bosque norte
+  return isPointOnAsphalt(x, z, 0) ? 0.05 : SIDEWALK_Y;
+}
+
+function createRoundedRectShape(w, d, r) {
+  const s = new THREE.Shape();
+  const hw = w / 2;
+  const hd = d / 2;
+  const rad = Math.min(r, hw * 0.4, hd * 0.4);
+  s.moveTo(-hw + rad, -hd);
+  s.lineTo(hw - rad, -hd);
+  s.quadraticCurveTo(hw, -hd, hw, -hd + rad);
+  s.lineTo(hw, hd - rad);
+  s.quadraticCurveTo(hw, hd, hw - rad, hd);
+  s.lineTo(-hw + rad, hd);
+  s.quadraticCurveTo(-hw, hd, -hw, hd - rad);
+  s.lineTo(-hw, -hd + rad);
+  s.quadraticCurveTo(-hw, -hd, -hw + rad, -hd);
+  return s;
+}
+
+function addRoundedBlockSidewalk(scene, xMin, xMax, zMin, zMax, sidewalkMat, curbMat, curveOffsetMid = 0) {
+  const w = xMax - xMin;
+  const d = zMax - zMin;
+  if (w < 6 || d < 6) return;
+  const cx = (xMin + xMax) / 2;
+  const cz = (zMin + zMax) / 2;
+
+  // Cordón perimetral redondeado (gris distinto o amarillo)
+  const outerGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(w, d, 2.2), { depth: SIDEWALK_Y, bevelEnabled: false });
+  outerGeo.rotateX(-Math.PI / 2);
+  const outer = new THREE.Mesh(outerGeo, curbMat);
+  outer.position.set(cx, 0, cz);
+  outer.receiveShadow = true;
+  scene.add(outer);
+
+  // Vereda interior (apenas 0.28m hacia adentro para que se vea el cordón pintado limpio en todo el borde curvo!)
+  const innerGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(w - 0.56, d - 0.56, 1.95), { depth: SIDEWALK_Y + 0.008, bevelEnabled: false });
+  innerGeo.rotateX(-Math.PI / 2);
+  const inner = new THREE.Mesh(innerGeo, sidewalkMat);
+  inner.position.set(cx, 0, cz);
+  inner.receiveShadow = true;
+  scene.add(inner);
+}
+
 function addRoadStrip(scene, pts, width, asphaltMat, sidewalkMat, lineMat, isOneWayAvenue = false) {
   for (let i = 0; i < pts.length - 1; i++) {
     const [x1, z1] = pts[i];
@@ -121,15 +169,8 @@ function addRoadStrip(scene, pts, width, asphaltMat, sidewalkMat, lineMat, isOne
     const mz = (z1 + z2) / 2;
     const rotY = Math.atan2(dx, dz);
 
-    const sw = new THREE.Mesh(new THREE.PlaneGeometry(width + 4.4, len + 2.5), sidewalkMat);
-    sw.rotation.order = 'YXZ';
-    sw.rotation.y = rotY;
-    sw.rotation.x = -Math.PI / 2;
-    sw.position.set(mx, 0.03, mz);
-    sw.receiveShadow = true;
-    scene.add(sw);
-
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(width, len + 1.5), asphaltMat);
+    // Asfalto continuo (las bocacalles quedan 100% libres, sin veredas cruzando la calle!)
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(width, len + 2.0), asphaltMat);
     road.rotation.order = 'YXZ';
     road.rotation.y = rotY;
     road.rotation.x = -Math.PI / 2;
@@ -339,6 +380,26 @@ export function buildSanMiguelNeighborhood(world) {
   padelCourt.rotation.x = -Math.PI / 2;
   padelCourt.position.set(padelX, 0.14, 348);
   scene.add(padelCourt);
+
+  // Manzanas con veredas elevadas y esquinas curvas reales (sin cruzar nunca las bocacalles!)
+  const curbGreyMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.78 });
+  const curbYellowMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.78 });
+
+  for (let i = 0; i < GREEN_STREETS.length - 1; i++) {
+    const zMin = GREEN_STREETS[i].z + GREEN_STREETS[i].width / 2;
+    const zMax = GREEN_STREETS[i + 1].z - GREEN_STREETS[i + 1].width / 2;
+    const zMid = (zMin + zMax) / 2;
+    const cMid = getCurveOffset(zMid);
+    const rocaEast = SAN_MIGUEL_STREETS.rocaBaseX + cMid + 5.5;
+    const espanaWest = SAN_MIGUEL_STREETS.espanaBaseX + cMid - 5.5;
+    const espanaEast = SAN_MIGUEL_STREETS.espanaBaseX + cMid + 5.5;
+    const tribWest = SAN_MIGUEL_STREETS.tribulatoX - 10.0;
+
+    // Manzana entre Roca y España (cordón gris)
+    addRoundedBlockSidewalk(scene, rocaEast, espanaWest, zMin, zMax, sidewalkMat, curbGreyMat);
+    // Manzana entre España y Tribulato (cordón amarillo en la franja céntrica de Tribulato)
+    addRoundedBlockSidewalk(scene, espanaEast, tribWest, zMin, zMax, sidewalkMat, curbYellowMat);
+  }
 
   // KANGAROO — FIGHT & FITNESS (Esquina Concejal Tribulato y Rosetti, cruzando Tribulato!)
   buildKangarooGym(world, 194, -14);

@@ -90,7 +90,19 @@ function initGame() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
   container.appendChild(renderer.domElement);
+
+  // Mapa de reflejos ambientales liviano (PMREM) para que autos, vidrios y metales brillen realista!
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.add(new THREE.HemisphereLight(0xdbeafe, 0x334155, 1.4));
+  const envSun = new THREE.DirectionalLight(0xfff7ed, 2.0);
+  envSun.position.set(10, 20, 10);
+  envScene.add(envSun);
+  scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+  pmrem.dispose();
 
   hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x2d3a27, 0.75);
   scene.add(hemiLight);
@@ -912,15 +924,22 @@ document.addEventListener('pointerlockchange', () => {
 
 document.addEventListener('mousemove', (e) => {
   if (!isPlaying || !player) return;
-  // Gentle, non-chaotic mouse sensitivity
-  player.targetYaw -= e.movementX * 0.0014;
-  player.targetPitch = Math.max(-0.95, Math.min(0.55, player.targetPitch - e.movementY * 0.0014));
+  const isLocked = document.pointerLockElement === renderer?.domElement;
+  const rightDrag = (e.buttons & 2) !== 0;
+  if (!isLocked && !rightDrag) return;
+  const mx = Math.max(-80, Math.min(80, e.movementX));
+  const my = Math.max(-80, Math.min(80, e.movementY));
+  player.targetYaw -= mx * 0.0016;
+  player.targetPitch = Math.max(-0.95, Math.min(0.55, player.targetPitch - my * 0.0016));
 });
 
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 document.addEventListener('mousedown', (e) => {
   if (!isPlaying) return;
+  if (e.target === renderer?.domElement && !timeModalOpen && !fbModalOpen && !isTouchDevice && document.pointerLockElement !== renderer.domElement) {
+    renderer.domElement.requestPointerLock?.();
+  }
   if (e.button === 2 && building.bridgeAnchor) {
     building.clearBridgeAnchor();
     sound.pickup();

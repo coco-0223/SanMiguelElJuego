@@ -63,7 +63,7 @@ export function buildTribulatoVenues(world, savedById = {}) {
   };
 
   function registerVenue(def, group, cfg) {
-    group.position.set(cfg.x, 0, cfg.z);
+    group.position.set(cfg.x, 0.22, cfg.z);
     group.rotation.y = cfg.rotY;
     scene.add(group);
 

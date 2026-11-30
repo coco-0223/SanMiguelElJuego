@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getGroundHeightAt } from './sanMiguelBlock.js';
 import { WORLD_HALF } from './world.js';
 import { ITEM_DEFS } from './loot.js';
 import { createStyledNpcMesh } from './npcCharacter.js';
@@ -434,7 +435,7 @@ export class Player {
     }
 
     const support = building.getElevatedSupport(this.x, this.y, this.z);
-    let floorY = 0;
+    let floorY = getGroundHeightAt(this.x, this.z);
     let landedOnWood = false;
     let bridge = null;
     let branch = null;

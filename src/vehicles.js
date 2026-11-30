@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getGroundHeightAt } from './sanMiguelBlock.js';
 
 function createBusSignTex(lineNum, company, bg, fg) {
   const c = document.createElement('canvas');
@@ -308,7 +309,9 @@ export class VehicleManager {
       v.blinkMat.emissiveIntensity = v.hazardsOn && blinkOn ? 2.0 : 0;
       v.spot.intensity = v.lightsOn ? (v.isBus ? 2.5 : 3.0) : 0;
 
-      v.root.position.set(v.x, 0, v.z);
+      const targetY = getGroundHeightAt(v.x, v.z);
+      v.y = THREE.MathUtils.lerp(typeof v.y === 'number' ? v.y : targetY, targetY, Math.min(1, dt * 14));
+      v.root.position.set(v.x, v.y, v.z);
       v.root.rotation.y = v.rotY;
     }
   }
