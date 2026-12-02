@@ -90,6 +90,7 @@ export class Player {
     this.hurtSoundCooldown = 0;
     this.noiseLevel = 0;
     this.inCar = false;
+    this.flyMode = false;
   }
 
   _createCharacterMesh() {
@@ -114,6 +115,8 @@ export class Player {
     torso.castShadow = true;
     group.add(torso);
 
+    // Mochila oculta temporalmente (sin recolección/inventario por ahora)
+    if (false) {
     // Backpack + straps + front pocket
     const pack = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.48, 0.18), packMat);
     pack.position.set(0, 1.12, 0.2);
@@ -122,6 +125,7 @@ export class Player {
     pocket.position.set(0, -0.08, 0.11);
     pack.add(pocket);
     group.add(pack);
+    }
 
     // Neck & jacket collar
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.12, 8), skinMat);
@@ -295,6 +299,38 @@ export class Player {
   update(dt, world, building, notify) {
     if (this.dead) return;
 
+    // Modo Vuelo Admin (tecla V): WASD mover, Q subir, R bajar, invisible
+    if (this.flyMode && !this.inCar) {
+      if (this.mesh) this.mesh.visible = false;
+      this.yaw += (this.targetYaw - this.yaw) * Math.min(1, dt * 16);
+      this.pitch += (this.targetPitch - this.pitch) * Math.min(1, dt * 16);
+
+      const flySpeed = (this.keys['ShiftLeft'] || this.keys['ShiftRight']) ? 34 : 16;
+      const fwdX = -Math.sin(this.yaw);
+      const fwdZ = -Math.cos(this.yaw);
+      const rightX = Math.cos(this.yaw);
+      const rightZ = -Math.sin(this.yaw);
+
+      let dx = 0, dz = 0, dy = 0;
+      if (this.keys['KeyW']) { dx += fwdX; dz += fwdZ; }
+      if (this.keys['KeyS']) { dx -= fwdX; dz -= fwdZ; }
+      if (this.keys['KeyD']) { dx += rightX; dz += rightZ; }
+      if (this.keys['KeyA']) { dx -= rightX; dz -= rightZ; }
+      if (this.keys['KeyQ']) dy += 1;
+      if (this.keys['KeyR']) dy -= 1;
+
+      const hLen = Math.hypot(dx, dz);
+      if (hLen > 0) {
+        this.x += (dx / hLen) * flySpeed * dt;
+        this.z += (dz / hLen) * flySpeed * dt;
+      }
+      this.y = Math.max(0.2, this.y + dy * flySpeed * 0.75 * dt);
+      this.vy = 0;
+      if (this.mesh) this.mesh.position.set(this.x, this.y, this.z);
+      this._updateVisualsAndCamera(world);
+      return;
+    }
+
     if (this.hurtSoundCooldown > 0) this.hurtSoundCooldown -= dt;
 
     // Smooth camera rotation (prevents chaotic mouse jitter)
@@ -436,6 +472,10 @@ export class Player {
 
     const support = building.getElevatedSupport(this.x, this.y, this.z);
     let floorY = getGroundHeightAt(this.x, this.z);
+    if (world && world.getPlazaHeightAt) {
+      const plazaY = world.getPlazaHeightAt(this.x, this.z);
+      if (plazaY !== null && plazaY > floorY) floorY = plazaY;
+    }
     let landedOnWood = false;
     let bridge = null;
     let branch = null;
@@ -454,7 +494,7 @@ export class Player {
         const fallDist = this.peakFallY - floorY;
         if (fallDist > 4.2) {
           const dmg = Math.round((fallDist - 3.8) * 11);
-          this.takeDamage(dmg, 'Caíste desde demasiada altura.');
+          this.takeDamage(dmg, 'Hasta donde sé, los humanos no vuelan. Intentá caer de menos alto.');
           notify(`¡Caída fuerte desde ${fallDist.toFixed(1)}m! (-${dmg} salud)`, 'danger');
         }
       }

@@ -11,7 +11,17 @@ import { LivingWorld } from './livingWorld.js';
 import { RedZoneBuilder } from './redZoneBuilder.js';
 import { VehicleManager } from './vehicles.js';
 import { createSkySystem } from './skySystem.js';
+import { createGPURainSystem } from './rainSystem.js';
 import { RadioSystem } from './radioSystem.js';
+import { EngineSound } from './engineSound.js';
+import { createSanRomantico } from './npcs/sanRomantico.js';
+import { applyPS1LookToScene, ps1SnapUniform } from './ps1Style.js';
+import savedLayoutJson from './data/iconicLayout.json';
+
+const IS_PS1_GYM = new URLSearchParams(window.location.search).get('gym') === 'ps1';
+if (IS_PS1_GYM) {
+  import('./ps1Sandbox.js').then((m) => m.startPS1Sandbox());
+}
 
 const container = document.getElementById('game-container');
 const ui = new UI();
@@ -19,7 +29,8 @@ const ui = new UI();
 let renderer, scene, camera;
 let sunLight, hemiLight, rainSystem, skySystem;
 let world, loot, building, zombies, player;
-let timeSys, livingWorld, redBuilder, vehicleMgr, radioSys;
+let timeSys, livingWorld, redBuilder, vehicleMgr, radioSys, sanRomantico;
+const engineSound = new EngineSound();
 let activeVehicle = null;
 
 let isPlaying = false;
@@ -29,9 +40,12 @@ let dayCount = 1;
 let totalTime = 0;
 let lastTime = performance.now();
 
-// Dynamic weather
+// Dynamic weather & PS1 graphics toggles
 let isRaining = false;
+let rainBlend = 0;
 let weatherTimer = 55;
+let ps1Pixelated = true;
+let fogScale = 1.0;
 
 let tutorialSteps = [];
 
@@ -55,54 +69,27 @@ function completeTutorial(id) {
   }
 }
 
-function createRainSystem() {
-  const count = 900;
-  const positions = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    positions[i * 3] = (Math.random() - 0.5) * 60;
-    positions[i * 3 + 1] = Math.random() * 24;
-    positions[i * 3 + 2] = (Math.random() - 0.5) * 60;
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  const mat = new THREE.PointsMaterial({ color: 0xa5c9e5, size: 0.14, transparent: true, opacity: 0.55 });
-  const points = new THREE.Points(geo, mat);
-  points.visible = false;
-  scene.add(points);
-  return points;
-}
-
 function initGame() {
+  if (IS_PS1_GYM) return;
   if (renderer) {
     container.innerHTML = '';
     renderer.dispose();
   }
 
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x87b5d6);
-  scene.fog = new THREE.Fog(0x87b5d6, 30, 140);
+  scene.background = new THREE.Color(0x4fb6ff);
+  scene.fog = new THREE.Fog(0x4fb6ff, 30, 140);
 
   camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 220);
   scene.add(camera);
 
-  renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(1);
+  renderer.setSize(Math.max(360, Math.floor(window.innerWidth / 2.5)), Math.max(200, Math.floor(window.innerHeight / 2.5)), false);
+  renderer.domElement.style.imageRendering = 'pixelated';
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
   container.appendChild(renderer.domElement);
-
-  // Mapa de reflejos ambientales liviano (PMREM) para que autos, vidrios y metales brillen realista!
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envScene = new THREE.Scene();
-  envScene.add(new THREE.HemisphereLight(0xdbeafe, 0x334155, 1.4));
-  const envSun = new THREE.DirectionalLight(0xfff7ed, 2.0);
-  envSun.position.set(10, 20, 10);
-  envScene.add(envSun);
-  scene.environment = pmrem.fromScene(envScene, 0.04).texture;
-  pmrem.dispose();
 
   hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x2d3a27, 0.75);
   scene.add(hemiLight);
@@ -122,7 +109,7 @@ function initGame() {
   scene.add(sunLight);
   skySystem = createSkySystem(scene, sunLight);
 
-  rainSystem = createRainSystem();
+  rainSystem = createGPURainSystem(scene);
 
   world = new World(scene);
   loot = new LootManager(scene);
@@ -134,6 +121,26 @@ function initGame() {
   if (!ui.zombiesEnabled && zombies.setEnabled) zombies.setEnabled(false);
   else if (!ui.zombiesEnabled) zombies.zombies.forEach((z) => { z.mesh.visible = false; });
   player = new Player(camera, scene);
+  if (world.plazaSpawn) {
+    player.x = world.plazaSpawn.x;
+    player.y = world.plazaSpawn.y;
+    player.z = world.plazaSpawn.z;
+    player.peakFallY = world.plazaSpawn.y;
+  }
+
+  // NPC San Romántico cerca del spawn en Plaza de San Miguel
+  sanRomantico = createSanRomantico(THREE);
+  const srX = player.x + 2.0;
+  const srZ = player.z - 4.2;
+  const srY = player.y;
+  sanRomantico.group.position.set(srX, srY, srZ);
+  sanRomantico.group.rotation.y = -0.35;
+  scene.add(sanRomantico.group);
+  world.colliders.push({
+    minX: srX - 0.5, maxX: srX + 0.5,
+    minZ: srZ - 0.5, maxZ: srZ + 0.5,
+    minY: srY, maxY: srY + 2.0
+  });
 
   timeSys = new TimeSystem(8.5);
   livingWorld = new LivingWorld(scene);
@@ -142,6 +149,7 @@ function initGame() {
   radioSys = new RadioSystem();
   radioSys.unlock();
   activeVehicle = null;
+  applyPS1LookToScene(scene);
 
   timeSys.onPeriodChange((period, d) => {
     livingWorld.onPeriodChanged(period.id);
@@ -154,6 +162,7 @@ function initGame() {
   dayCount = timeSys.day;
   totalTime = 0;
   isRaining = false;
+  rainBlend = 0;
   weatherTimer = 50;
   resetTutorial();
 }
@@ -166,20 +175,17 @@ function updateDayNightAndWeather(dt) {
   weatherTimer -= dt;
   if (weatherTimer <= 0) {
     isRaining = !isRaining;
-    weatherTimer = isRaining ? 38 : 65;
-    rainSystem.visible = isRaining;
-    ui.notify(isRaining ? '🌧️ Empezó a llover. Menos visibilidad, pero tus recolectores juntan agua.' : '☀️ Dejó de llover.');
+    weatherTimer = isRaining ? 48 : 75;
   }
 
-  if (isRaining) {
-    rainSystem.position.set(player.x, 0, player.z);
-    const pos = rainSystem.geometry.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      let y = pos.getY(i) - dt * 16;
-      if (y < 0) y = 24;
-      pos.setY(i, y);
-    }
-    pos.needsUpdate = true;
+  // Transición suave del clima (sin cortes bruscos)
+  const targetRain = isRaining ? 1 : 0;
+  const rainRate = dt / 12; // ~12 segundos de transición completa
+  if (rainBlend < targetRain) rainBlend = Math.min(targetRain, rainBlend + rainRate);
+  else if (rainBlend > targetRain) rainBlend = Math.max(targetRain, rainBlend - rainRate);
+
+  if (rainSystem) {
+    rainSystem.update(dt, player.x, player.z, world, vehicleMgr, rainBlend);
   }
 
   const sunAngle = ((gameTimeHours - 6) / 24) * Math.PI * 2;
@@ -190,24 +196,24 @@ function updateDayNightAndWeather(dt) {
   const sunsetFactor = Math.max(0, 1 - Math.abs(sunHeight - 0.08) * 4.5);
 
   const nightColor = new THREE.Color(0x060912);
-  const dayColor = new THREE.Color(isRaining ? 0x5d6f7e : 0x8bb8d9);
+  const dayColor = new THREE.Color(0x4fb6ff).lerp(new THREE.Color(0x5d6f7e), rainBlend);
   const sunsetColor = new THREE.Color(0xd97742);
 
   const skyColor = nightColor.clone().lerp(dayColor, dayFactor);
-  skyColor.lerp(sunsetColor, sunsetFactor * 0.5);
+  skyColor.lerp(sunsetColor, sunsetFactor * 0.5 * (1 - rainBlend * 0.6));
 
   scene.background.copy(skyColor);
   scene.fog.color.copy(skyColor);
 
-  const rainFogMult = isRaining ? 0.65 : 1.0;
+  const rainFogMult = THREE.MathUtils.lerp(1.0, 0.65, rainBlend) / Math.max(0.4, fogScale);
   scene.fog.near = THREE.MathUtils.lerp(10, 30, dayFactor) * rainFogMult;
   scene.fog.far = THREE.MathUtils.lerp(62, 145, dayFactor) * rainFogMult;
 
-  sunLight.intensity = THREE.MathUtils.lerp(0.08, isRaining ? 0.75 : 1.35, dayFactor);
-  hemiLight.intensity = THREE.MathUtils.lerp(0.18, isRaining ? 0.55 : 0.8, dayFactor);
+  sunLight.intensity = THREE.MathUtils.lerp(0.08, THREE.MathUtils.lerp(1.35, 0.75, rainBlend), dayFactor);
+  hemiLight.intensity = THREE.MathUtils.lerp(0.18, THREE.MathUtils.lerp(0.8, 0.55, rainBlend), dayFactor);
 
   if (skySystem && player) {
-    skySystem.update(dt, player.x, player.z, sunAngle, dayFactor, sunsetFactor, isRaining);
+    skySystem.update(dt, player.x, player.z, sunAngle, dayFactor, sunsetFactor, rainBlend > 0.35);
   }
   if (world && world.streetLighting && player) {
     world.streetLighting.update(player.x, player.z, dayFactor);
@@ -217,6 +223,7 @@ function updateDayNightAndWeather(dt) {
 }
 
 function getTreePlayerIsOn() {
+  return null; // Trepado de árboles desactivado temporalmente
   for (const t of world.trees) {
     const d = Math.hypot(player.x - t.x, player.z - t.z);
     if (d <= t.perchRadius + 2.8 && Math.abs(player.y - t.climbHeight) < 0.9) return t;
@@ -416,6 +423,7 @@ function handleInteract() {
     player.z = activeVehicle.z - Math.sin(activeVehicle.rotY) * (activeVehicle.isBus ? 2.8 : 2.2);
     player.y = 0.15;
     activeVehicle = null;
+    engineSound.stop();
     sound.woodCreak();
     ui.notify('Te bajaste del vehículo.');
     return;
@@ -426,6 +434,7 @@ function handleInteract() {
     if (nearVeh) {
       activeVehicle = nearVeh;
       player.inCar = true;
+      engineSound.start();
       sound.build();
       ui.notify(`🚗 Subiste a ${nearVeh.label}. [WASD] Manejar · [Espacio] Freno · [L] Luces · [X] Balizas.`);
       return;
@@ -647,7 +656,8 @@ function handleSecondaryAction() {
     });
     return;
   }
-  const tree = getTreePlayerIsOn() || (player.y <= 1.2 ? getNearestTree(2.8) : null);
+  // Trepado de árboles desactivado temporalmente
+  const tree = null;
   if (tree && tree.hasLadder) {
     player.startTimedAction('Quitando escalera...', 1.5, () => {
       if (building.removeLadderFromTree(tree, (m, t) => ui.notify(m, t))) player.inventory.ladder++;
@@ -1007,7 +1017,6 @@ function setGameHour(h) {
 function setWeather(rain) {
   isRaining = !!rain;
   weatherTimer = 180;
-  if (rainSystem) rainSystem.visible = isRaining;
   syncTimeModalUI();
 }
 
@@ -1030,6 +1039,20 @@ document.querySelectorAll('.time-preset-btn').forEach((btn) => {
 });
 weatherClearBtn?.addEventListener('click', () => setWeather(false));
 weatherRainBtn?.addEventListener('click', () => setWeather(true));
+
+document.getElementById('main-ps1-pixel')?.addEventListener('change', (e) => {
+  ps1Pixelated = e.target.checked;
+  if (renderer) renderer.domElement.style.imageRendering = ps1Pixelated ? 'pixelated' : 'auto';
+  syncViewportSize();
+});
+document.getElementById('main-ps1-snap')?.addEventListener('change', (e) => {
+  ps1SnapUniform.value = e.target.checked ? 1.0 : 0.0;
+});
+document.getElementById('main-fog-slider')?.addEventListener('input', (e) => {
+  fogScale = parseFloat(e.target.value);
+  const lbl = document.getElementById('main-fog-val');
+  if (lbl) lbl.textContent = fogScale <= 0.6 ? 'Mínima' : fogScale >= 1.6 ? 'Densa' : `${fogScale.toFixed(1)}x`;
+});
 
 // ── Modo Partido de Fútbol 7 vs 7 (Estadio Malvinas Argentinas) ──────────────
 const fbModalEl = document.getElementById('football-modal');
@@ -1100,6 +1123,67 @@ function updateFootballMode() {
   }
 }
 
+// ── Menú de Teletransporte Rápido (📍 TP / Tecla M) ──────────────────────────
+let tpModalOpen = false;
+const tpModalEl = document.getElementById('tp-modal');
+const tpListEl = document.getElementById('tp-list');
+
+function getTeleportDestinations() {
+  const byId = {};
+  if (Array.isArray(savedLayoutJson)) savedLayoutJson.forEach((b) => { byId[b.id] = b; });
+  return [
+    { label: '🏠 Calle Rosetti', x: 0, z: 0 },
+    { label: '🥩 Rocío Carnicería', x: 72, z: 22 },
+    { label: '🥊 Kangaroo Gym', x: 194, z: -2 },
+    { label: '📚 Esc. Jorge L. Borges', x: (byId.escuela_borges?.x ?? 92), z: (byId.escuela_borges?.z ?? 68) + 18 },
+    { label: '⛪ Catedral San Miguel', x: (byId.catedral?.x ?? 199) - 22, z: (byId.catedral?.z ?? 71) },
+    { label: '🌳 Plaza de San Miguel', x: (byId.plaza_san_miguel?.x ?? 135), z: (byId.plaza_san_miguel?.z ?? 145) + 32 },
+    { label: '🚆 Estación San Miguel', x: (byId.estacion?.x ?? -15) + 6, z: (byId.estacion?.z ?? -128) + 18 },
+    { label: '🏟️ Estadio C.A.S.M.', x: (byId.estadio_casm?.x ?? 332), z: (byId.estadio_casm?.z ?? -50) },
+    { label: '🕺 Club Zone', x: (byId.clubzone?.x ?? 261) - 16, z: (byId.clubzone?.z ?? -60) },
+    { label: '🐺 Viejo Lobo', x: (byId.viejolobo?.x ?? 186) - 12, z: (byId.viejolobo?.z ?? 18) },
+    { label: '🛣️ Av. Ricardo Balbín', x: 280, z: 20 }
+  ];
+}
+
+function teleportTo(dest) {
+  if (!player) return;
+  if (activeVehicle) {
+    activeVehicle.x = dest.x;
+    activeVehicle.z = dest.z;
+    activeVehicle.speed = 0;
+  }
+  player.x = dest.x;
+  player.z = dest.z;
+  player.y = 0.5;
+  toggleTpModal(false);
+  ui.notify(`📍 Teletransportado a ${dest.label}`);
+}
+
+function toggleTpModal(forceState) {
+  if (!isPlaying && !tpModalOpen) return;
+  tpModalOpen = typeof forceState === 'boolean' ? forceState : !tpModalOpen;
+  if (tpModalOpen) {
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (tpListEl) {
+      tpListEl.innerHTML = '';
+      getTeleportDestinations().forEach((d) => {
+        const btn = document.createElement('button');
+        btn.textContent = d.label;
+        btn.style.cssText = 'background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.16); color:#f8fafc; border-radius:9px; padding:9px 8px; font-size:12px; font-weight:700; cursor:pointer; text-align:left;';
+        btn.onclick = () => teleportTo(d);
+        tpListEl.appendChild(btn);
+      });
+    }
+    tpModalEl?.classList.remove('hidden');
+  } else {
+    tpModalEl?.classList.add('hidden');
+  }
+}
+
+document.getElementById('tp-btn')?.addEventListener('click', () => toggleTpModal());
+document.getElementById('tp-modal-close')?.addEventListener('click', () => toggleTpModal(false));
+
 document.getElementById('fullscreen-btn')?.addEventListener('click', () => {
   const el = document.documentElement;
   if (!el.requestFullscreen) {
@@ -1125,9 +1209,10 @@ document.addEventListener('keydown', (e) => {
   player.keys[e.code] = true;
 
   if (e.code === 'KeyT') { toggleTimeModal(); return; }
-  if (e.code === 'Escape' && timeModalOpen) { toggleTimeModal(false); return; }
+  if (e.code === 'KeyM') { toggleTpModal(); return; }
+  if (e.code === 'Escape' && (timeModalOpen || tpModalOpen)) { toggleTimeModal(false); toggleTpModal(false); return; }
   if (e.code === 'KeyP') { ui.toggleZombies(); return; }
-  if (!isPlaying || timeModalOpen) return;
+  if (!isPlaying || timeModalOpen || tpModalOpen) return;
 
   if (e.code === 'Space' && world?.footballMatch?.playerInMatch) {
     player.keys['Space'] = false;
@@ -1139,25 +1224,25 @@ document.addEventListener('keydown', (e) => {
     ui.notify(`📻 ${st.name}`);
     return;
   }
+  if (e.code === 'KeyV' && !activeVehicle) {
+    player.flyMode = !player.flyMode;
+    if (player.mesh) player.mesh.visible = !player.flyMode;
+    if (player.flyMode) player.y = Math.max(player.y, 2.5);
+    ui.notify(player.flyMode ? '🕊️ Modo Vuelo Admin ACTIVADO (WASD · Q subir · R bajar · Invisible)' : '🚶 Modo Vuelo desactivado');
+    return;
+  }
   if (e.code === 'KeyE') handleInteract();
-  else if (e.code === 'KeyR') handleSecondaryAction();
+  else if (e.code === 'KeyR' && !player.flyMode) handleSecondaryAction();
   else if (e.code === 'KeyB') {
     if (buildModeIdx === 0) {
       buildModeIdx = lastBuildIdx;
     } else {
       buildModeIdx = 0;
     }
-  } else if (e.code === 'KeyV') {
-    buildModeIdx = 0;
-    building.clearBridgeAnchor();
   } else if (e.code === 'KeyF') {
     player.toggleFlashlight((m, t) => ui.notify(m, t));
     completeTutorial('light');
-  } else if (e.code === 'Digit1') player.eat((m, t) => ui.notify(m, t));
-  else if (e.code === 'Digit2') player.drink((m, t) => ui.notify(m, t));
-  else if (e.code === 'Digit3') player.heal((m, t) => ui.notify(m, t));
-  else if (e.code === 'KeyG') throwDistractionCan();
-  else if (e.code === 'KeyZ') handleRest();
+  } else if (e.code === 'KeyZ') handleRest();
   else if (e.code === 'KeyM') {
     building.addMapPin(player.x, player.z, (m, t) => ui.notify(m, t));
     completeTutorial('distract');
@@ -1167,12 +1252,6 @@ document.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyX' && activeVehicle) {
     activeVehicle.hazardsOn = !activeVehicle.hazardsOn;
     ui.notify(activeVehicle.hazardsOn ? '⚠️ Balizas ENCENDIDAS.' : '⚠️ Balizas APAGADAS.');
-  } else if (e.code === 'KeyQ') {
-    if (player.inventory.wood > 0) {
-      player.inventory.wood--;
-      loot.spawnItem('wood', player.x, player.z, player.y + 0.25);
-      ui.notify('Soltaste 1 Madera para ir más liviano.');
-    }
   }
 });
 
@@ -1393,7 +1472,13 @@ function syncViewportSize() {
   const h = window.innerHeight;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(w, h, false);
+  if (ps1Pixelated) {
+    renderer.setPixelRatio(1);
+    renderer.setSize(Math.max(360, Math.floor(w / 2.5)), Math.max(200, Math.floor(h / 2.5)), false);
+  } else {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setSize(w, h, false);
+  }
 }
 window.addEventListener('resize', syncViewportSize);
 window.addEventListener('orientationchange', () => setTimeout(syncViewportSize, 180));
@@ -1412,6 +1497,7 @@ window.addEventListener('keydown', unlockAudioOnce, { once: true });
 window.addEventListener('touchstart', unlockAudioOnce, { once: true });
 
 function animate(now) {
+  if (IS_PS1_GYM) return;
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
@@ -1431,6 +1517,10 @@ function animate(now) {
 
     // Update all sculpted San Miguel vehicles (player-driven + AI buses!)
     if (vehicleMgr) vehicleMgr.update(dt, activeVehicle, player, world);
+    if (activeVehicle && player.inCar) {
+      const isGas = !!(player.keys?.KeyW || player.keys?.ArrowUp || (player.mobileCarGas && player.mobileCarGas > 0));
+      engineSound.update(dt, activeVehicle.speed, isGas);
+    }
 
     player.update(dt, world, building, (m, t) => ui.notify(m, t));
     world.updateFoliageTransparency(player.x, player.y, player.z);
@@ -1453,6 +1543,10 @@ function animate(now) {
     if (livingWorld) livingWorld.update(dt, timeSys.currentPeriod.id, timeSys.hours, player, activeVehicle);
     if (world.interiorStreamer) world.interiorStreamer.update(player.x, player.z);
     if (world.iconicBuildings) world.iconicBuildings.update(totalTime, isNight, dt, player);
+    if (sanRomantico) {
+      sanRomantico.setNightMode(isNight, 1.0);
+      sanRomantico.update(dt);
+    }
     if (radioSys) {
       const rState = radioSys.update(player.x, player.z, !!activeVehicle, dt);
       const pill = document.getElementById('radio-pill');

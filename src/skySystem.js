@@ -111,10 +111,10 @@ export function createSkySystem(scene, sunLight) {
         float horizonFade = smoothstep(1.0, 0.32, dist);
         if (horizonFade <= 0.001) discard;
 
-        vec2 p = centered * 6.5 + vec2(uTime * 0.022, uTime * 0.008);
+        vec2 p = centered * 8.2 + vec2(uTime * 0.022, uTime * 0.008);
         float n = fbm(p);
         float detail = fbm(p * 2.1 - vec2(uTime * 0.015, 0.0));
-        float density = smoothstep(1.0 - uCoverage, 1.0 - uCoverage + 0.34, n * 0.78 + detail * 0.28);
+        float density = smoothstep(1.0 - uCoverage, 1.0 - uCoverage + 0.30, n * 0.78 + detail * 0.28);
 
         float alpha = density * horizonFade * uOpacity;
         if (alpha < 0.01) discard;
@@ -193,9 +193,9 @@ export function createSkySystem(scene, sunLight) {
       if (sunsetFactor > 0.05) tmpCol.lerp(sunsetCloudCol, sunsetFactor * 0.7);
       if (isRaining) tmpCol.lerp(rainCloudCol, 0.72);
       cloudUniforms.uCloudColor.value.copy(tmpCol);
-      cloudUniforms.uShadowColor.value.copy(tmpCol).multiplyScalar(isRaining ? 0.55 : 0.72);
-      cloudUniforms.uCoverage.value = isRaining ? 0.74 : 0.46;
-      cloudUniforms.uOpacity.value = isRaining ? 0.92 : (0.35 + dayFactor * 0.52);
+      cloudUniforms.uShadowColor.value.copy(tmpCol).multiplyScalar(isRaining ? 0.55 : 0.84);
+      cloudUniforms.uCoverage.value = isRaining ? 0.78 : 0.62;
+      cloudUniforms.uOpacity.value = isRaining ? 0.94 : (0.45 + dayFactor * 0.52);
     }
   };
 }

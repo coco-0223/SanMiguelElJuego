@@ -809,3 +809,13 @@ html, body, #game-container {
     max-width: 48vw !important;
   }
 }
+
+/* Ocultar caja de controles/tutoriales de abajo a la derecha */
+#build-panel {
+  display: none !important;
+}
+
+/* Ocultar pantalla de Jugar / Editor de calles para siempre */
+#start-screen {
+  display: none !important;
+}

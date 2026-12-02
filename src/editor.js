@@ -1,5 +1,6 @@
 import { GREEN_STREETS, SAN_MIGUEL_STREETS, getCurveOffset, getCurveAngle } from './sanMiguelBlock.js';
 import { ICONIC_BUILDINGS_DEFAULT, ICONIC_LAYOUT_STORAGE_KEY } from './iconicBuildings.js';
+import savedLayoutJson from './data/iconicLayout.json';
 
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
@@ -10,29 +11,22 @@ const FIXED_LANDMARKS = [
   { id: 'home', label: '🏠 Rosetti 1819 (Tu Casa)', x: 0, z: 15, w: 18, d: 14, color: '#10b981' },
   { id: 'rocio', label: '🥩 Rocío Carnicería', x: 72, z: 13, w: 14, d: 12, color: '#f97316' },
   { id: 'kangaroo', label: '🥊 Kangaroo Gym', x: 194, z: -14, w: 24, d: 18, color: '#f43f5e' },
-  { id: 'puro', label: '⚽ Puro Club Deportivo', x: 107, z: 29, w: 58, d: 34, color: '#14b8a6' },
-  { id: 'borges', label: '📚 Esc. Jorge Luis Borges', x: 92, z: 68, w: 42, d: 28, color: '#8b5cf6' }
+  { id: 'puro', label: '⚽ Puro Club Deportivo', x: 107, z: 29, w: 58, d: 34, color: '#14b8a6' }
 ];
 
-// Cargar edificios icónicos arrastrables
+// Cargar edificios icónicos arrastrables desde src/data/iconicLayout.json
 function loadIconicBuildings() {
   const base = ICONIC_BUILDINGS_DEFAULT.map((b) => ({ ...b }));
-  try {
-    const raw = localStorage.getItem(ICONIC_LAYOUT_STORAGE_KEY);
-    if (raw) {
-      const saved = JSON.parse(raw);
-      if (Array.isArray(saved)) {
-        saved.forEach((s) => {
-          const match = base.find((b) => b.id === s.id);
-          if (match) {
-            match.x = Number(s.x) || match.x;
-            match.z = Number(s.z) || match.z;
-            match.rotY = Number(s.rotY) || 0;
-          }
-        });
+  if (Array.isArray(savedLayoutJson)) {
+    savedLayoutJson.forEach((s) => {
+      const match = base.find((b) => b.id === s.id);
+      if (match) {
+        match.x = Number(s.x) || match.x;
+        match.z = Number(s.z) || match.z;
+        match.rotY = Number(s.rotY) || 0;
       }
-    }
-  } catch {}
+    });
+  }
   return base;
 }
 
@@ -79,14 +73,26 @@ function updateSelectedInfo() {
   selectedInfo.textContent = `${sel.label}  |  x: ${Math.round(sel.x)}, z: ${Math.round(sel.z)}, rot: ${deg}°`;
 }
 
-function saveLayout() {
-  const payload = draggables.map(({ id, x, z, rotY }) => ({
+function buildPayload() {
+  return draggables.map(({ id, x, z, rotY }) => ({
     id,
     x: Math.round(x * 10) / 10,
     z: Math.round(z * 10) / 10,
     rotY
   }));
+}
+
+function saveLayout(writeToFile = false) {
+  const payload = buildPayload();
   localStorage.setItem(ICONIC_LAYOUT_STORAGE_KEY, JSON.stringify(payload));
+  // Escribir en disco (iconicLayout.json) SOLO al tocar "GUARDAR EN EL JUEGO" para no recargar mientras arrastrás!
+  if (writeToFile) {
+    fetch('/api/save-layout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).catch(() => {});
+  }
   return payload;
 }
 
@@ -147,7 +153,7 @@ function draw() {
   GREEN_STREETS.forEach((st) => {
     const curve = getCurveOffset(st.z);
     const xStart = SAN_MIGUEL_STREETS.rocaBaseX + curve;
-    const xEnd = SAN_MIGUEL_STREETS.tribulatoX;
+    const xEnd = SAN_MIGUEL_STREETS.balbinX;
     const p1 = worldToScreen(xStart, st.z);
     const p2 = worldToScreen(xEnd, st.z);
 
@@ -215,6 +221,30 @@ function draw() {
   ctx.strokeStyle = '#263142';
   ctx.lineWidth = Math.max(7, 20 * scale);
   ctx.beginPath(); ctx.moveTo(t1.sx, t1.sy); ctx.lineTo(t2.sx, t2.sy); ctx.stroke();
+
+  // Av. Ricardo Balbín (doble ancho 20m, doble mano 4 carriles)
+  const b1 = worldToScreen(SAN_MIGUEL_STREETS.balbinX, -100);
+  const b2 = worldToScreen(SAN_MIGUEL_STREETS.balbinX, 570);
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = Math.max(10, 24.4 * scale);
+  ctx.beginPath(); ctx.moveTo(b1.sx, b1.sy); ctx.lineTo(b2.sx, b2.sy); ctx.stroke();
+
+  ctx.strokeStyle = '#263142';
+  ctx.lineWidth = Math.max(7, 20 * scale);
+  ctx.beginPath(); ctx.moveTo(b1.sx, b1.sy); ctx.lineTo(b2.sx, b2.sy); ctx.stroke();
+
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(b1.sx, b1.sy); ctx.lineTo(b2.sx, b2.sy); ctx.stroke();
+
+  ctx.save();
+  const bLbl = worldToScreen(SAN_MIGUEL_STREETS.balbinX, 40);
+  ctx.translate(bLbl.sx, bLbl.sy);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = '#fde047';
+  ctx.font = 'bold 12px Segoe UI';
+  ctx.fillText('AV. RICARDO BALBÍN (DOBLE MANO)', 0, 4);
+  ctx.restore();
 
   ctx.save();
   const tLbl = worldToScreen(SAN_MIGUEL_STREETS.tribulatoX, 40);
@@ -550,8 +580,8 @@ document.getElementById('btn-reset').addEventListener('click', () => {
 });
 
 document.getElementById('btn-save').addEventListener('click', () => {
-  saveLayout();
-  selectedInfo.textContent = '✅ Guardado en el juego (recargá la pestaña 3D para verlo)';
+  saveLayout(true);
+  selectedInfo.textContent = '✅ Guardado en el proyecto (iconicLayout.json)';
 });
 
 document.getElementById('btn-play').addEventListener('click', () => {

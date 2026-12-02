@@ -195,15 +195,40 @@
         </div>
 
         <div style="font-size:11.5px; color:#94a3b8; font-weight:700; margin-bottom:8px;">CLIMA</div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px;">
           <button id="weather-clear-btn" style="background:rgba(20,184,166,0.28); border:1px solid #5eead4; color:#5eead4; border-radius:9px; padding:9px; font-size:12.5px; cursor:pointer; font-weight:700;">☀️ Despejado</button>
           <button id="weather-rain-btn" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); color:#f8fafc; border-radius:9px; padding:9px; font-size:12.5px; cursor:pointer; font-weight:700;">🌧️ Lluvia</button>
         </div>
+
+        <div style="font-size:11.5px; color:#94a3b8; font-weight:700; margin-bottom:6px; border-top:1px solid rgba(255,255,255,0.1); padding-top:10px;">🕹️ GRÁFICOS PS1</div>
+        <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; cursor:pointer; margin-bottom:6px;">
+          <input type="checkbox" id="main-ps1-pixel" checked style="accent-color:#14b8a6;" /> Modo Pixelado PS1 (1/2.5)
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; cursor:pointer; margin-bottom:10px;">
+          <input type="checkbox" id="main-ps1-snap" checked style="accent-color:#14b8a6;" /> Vertex Snapping PS1
+        </label>
+        <div style="display:flex; justify-content:space-between; font-size:11.5px; color:#cbd5e1; margin-bottom:4px;">
+          <span>🌫️ Niebla</span>
+          <span id="main-fog-val">Normal</span>
+        </div>
+        <input id="main-fog-slider" type="range" min="0.4" max="2.2" step="0.1" value="1.0" style="width:100%; accent-color:#14b8a6; cursor:pointer;" />
       </div>
     </div>
 
-    <!-- Fullscreen Button (Android/PC) -->
+    <!-- Teleport & Fullscreen Buttons -->
+    <button id="tp-btn" title="Teletransporte [M]" style="position:fixed; top:10px; right:48px; background:rgba(15,23,42,0.86); border:1px solid rgba(56,189,248,0.45); color:#38bdf8; border-radius:8px; padding:5px 10px; font-size:12px; font-weight:800; cursor:pointer; z-index:48;">📍 TP</button>
     <button id="fullscreen-btn" title="Pantalla Completa" style="position:fixed; top:10px; right:10px; background:rgba(15,23,42,0.82); border:1px solid rgba(255,255,255,0.2); color:#f8fafc; border-radius:8px; padding:5px 9px; font-size:13px; font-weight:700; cursor:pointer; z-index:48;">⛶</button>
+
+    <!-- Teleport Modal (Key M or 📍 TP) -->
+    <div id="tp-modal" class="hidden" style="position:fixed; inset:0; background:rgba(7,11,18,0.62); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; z-index:94;">
+      <div style="background:rgba(15,23,42,0.96); border:1px solid rgba(56,189,248,0.45); border-radius:16px; padding:18px 20px; width:min(380px, 92vw); max-height:84vh; overflow-y:auto; color:#f8fafc; box-shadow:0 20px 50px rgba(0,0,0,0.65);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <span style="font-size:13px; font-weight:800; color:#38bdf8; letter-spacing:0.5px;">📍 TELETRANSPORTE RÁPIDO</span>
+          <button id="tp-modal-close" style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:#fff; border-radius:8px; padding:4px 10px; cursor:pointer; font-weight:700;">✕ [M]</button>
+        </div>
+        <div id="tp-list" style="display:grid; grid-template-columns:1fr 1fr; gap:7px;"></div>
+      </div>
+    </div>
 
     <!-- Radio HUD Pill (Auto y Negocios) -->
     <button id="radio-pill" class="hidden" style="position:fixed; top:56px; left:50%; transform:translateX(-50%); background:rgba(15,23,42,0.88); border:1px solid rgba(56,189,248,0.45); color:#e0f2fe; border-radius:999px; padding:5px 14px; font-size:12px; font-weight:700; cursor:pointer; z-index:42; backdrop-filter:blur(6px);">
@@ -246,10 +271,10 @@
     <!-- Death Screen -->
     <div id="death-screen" class="hidden">
       <div class="overlay-card death-card">
-        <h1>HAS MUERTO</h1>
-        <p id="death-reason">Te comieron los zombies.</p>
+        <h1 id="death-title">¡UPS!</h1>
+        <p id="death-reason">Hasta donde sé, los humanos no vuelan. Intentá caer de menos alto.</p>
         <p id="death-stats"></p>
-        <button id="restart-btn">VOLVER A INTENTAR</button>
+        <button id="restart-btn">REINICIAR</button>
       </div>
     </div>
 

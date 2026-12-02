@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { TRIBULATO_VENUES_DEFAULT, buildTribulatoVenues } from './tribulatoVenues.js';
 import { ESTADIO_CASM_DEFAULT, buildEstadioCASM } from './estadioCASM.js';
+import { createEscuelaBorges } from './buildings/escuelaBorges.js';
+import { createPlazaSanMiguel } from './buildings/plazaSanMiguel.js';
+import savedLayoutJson from './data/iconicLayout.json';
 
 function createSignTexture(text, subtext, bgColor, textColor, borderColor = null, width = 1024, height = 256) {
   const canvas = document.createElement('canvas');
@@ -232,10 +235,15 @@ export const ICONIC_BUILDINGS_DEFAULT = [
   { id: 'estacion', label: '🚆 Estación San Miguel', x: 238, z: 232, rotY: -Math.PI / 2, w: 62, d: 22, color: '#0ea5e9' },
   { id: 'colegio', label: '🏫 Colegio C.A. San Miguel', x: 235, z: 302, rotY: -Math.PI / 2, w: 30, d: 20, color: '#22c55e' },
   ...TRIBULATO_VENUES_DEFAULT,
-  ESTADIO_CASM_DEFAULT
+  ESTADIO_CASM_DEFAULT,
+  { id: 'escuela_borges', label: '📚 Escuela Jorge Luis Borges', x: 92, z: 68, rotY: 0, w: 38, d: 24, color: '#8b5cf6' },
+  { id: 'plaza_san_miguel', label: '🌳 Plaza de San Miguel', x: 135, z: 145, rotY: 0, w: 100, d: 100, color: '#10b981' }
 ];
 
 function getSavedIconicLayout() {
+  if (Array.isArray(savedLayoutJson) && savedLayoutJson.length) {
+    return savedLayoutJson;
+  }
   try {
     const raw = localStorage.getItem(ICONIC_LAYOUT_STORAGE_KEY);
     if (!raw) return null;
@@ -279,6 +287,8 @@ export function buildIconicSanMiguelBuildings(world) {
   const nightLights = [];
   const ambulanceBeacons = [];
   let trainGroup = null;
+  let trainCollider = null;
+  let trainMeta = null;
 
   // =========================================================================
   // 1. CATEDRAL SANTUARIO SAN MIGUEL ARCÁNGEL (EXTERIOR + INTERIOR CAMINABLE)
@@ -721,13 +731,15 @@ export function buildIconicSanMiguelBuildings(world) {
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
     const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.25 });
 
-    group.add(makeBox(62, 0.25, 10.5, gravelMat, 0, 0.125, 0, false, true));
+    // Vías extendidas a ambos lados de la estación (±340m a lo largo de San Miguel!)
+    group.add(makeBox(680, 0.22, 10.5, gravelMat, 0, 0.11, 0, false, true));
 
+    // Durmientes y rieles de las 2 vías (Z = -2.4 y Z = +2.4) extendidos
     [-2.4, 2.4].forEach((tz) => {
-      group.add(makeBox(62, 0.14, 0.12, railMat, 0, 0.32, tz - 0.82, false, false));
-      group.add(makeBox(62, 0.14, 0.12, railMat, 0, 0.32, tz + 0.82, false, false));
-      for (let sx = -29; sx <= 29; sx += 1.2) {
-        group.add(makeBox(0.26, 0.1, 2.3, woodMat, sx, 0.24, tz, false, true));
+      group.add(makeBox(680, 0.14, 0.12, railMat, 0, 0.30, tz - 0.82, false, false));
+      group.add(makeBox(680, 0.14, 0.12, railMat, 0, 0.30, tz + 0.82, false, false));
+      for (let sx = -320; sx <= 320; sx += 2.4) {
+        group.add(makeBox(0.28, 0.1, 2.3, woodMat, sx, 0.22, tz, false, true));
       }
     });
 
@@ -762,10 +774,11 @@ export function buildIconicSanMiguelBuildings(world) {
     const boleteriaTex = createSignTexture('ESTACIÓN SAN MIGUEL', 'BOLETERÍA • CARGA SUBE', '#0369a1', '#ffffff', '#ffffff', 900, 220);
     group.add(makeBox(6.8, 1.2, 0.18, new THREE.MeshStandardMaterial({ map: boleteriaTex }), -10, 3.3, 14.35, false, false));
 
-    for (let mx = -1.5; mx <= 2.5; mx += 1.0) {
-      group.add(makeBox(0.28, 1.05, 1.2, steelMat, mx, 1.85, 9.4));
-      group.add(makeBox(0.2, 0.1, 0.25, railwayBlue, mx, 2.4, 9.4));
-    }
+    // Molinetes de acceso ubicados ADENTRO del andén Sur, de frente a las escaleras del extremo Este (x = 24.4)
+    [5.8, 6.9, 8.0, 9.1].forEach((mz) => {
+      group.add(makeBox(1.2, 1.05, 0.28, steelMat, 24.4, 1.85, mz));
+      group.add(makeBox(0.25, 0.1, 0.2, railwayBlue, 24.9, 2.4, mz));
+    });
 
     // Tren Línea San Martín
     trainGroup = new THREE.Group();
@@ -802,6 +815,61 @@ export function buildIconicSanMiguelBuildings(world) {
     stationLight.position.set(0, 6.5, 6);
     group.add(stationLight);
     nightLights.push(stationLight);
+
+    // Helper para agregar colisionadores y superficies caminables rotadas en espacio local de la estación
+    const cosS = Math.cos(rotY);
+    const sinS = Math.sin(rotY);
+    function addStationCollider(lx, lz, lw, ld, minY = 0, maxY = 4.2) {
+      const worldX = wx + lx * cosS + lz * sinS;
+      const worldZ = wz - lx * sinS + lz * cosS;
+      const hw = (Math.abs(cosS) * lw + Math.abs(sinS) * ld) / 2;
+      const hd = (Math.abs(sinS) * lw + Math.abs(cosS) * ld) / 2;
+      colliders.push({ minX: worldX - hw, maxX: worldX + hw, minZ: worldZ - hd, maxZ: worldZ + hd, minY, maxY });
+    }
+    function addStationWalkable(id, lx, lz, lw, ld, yTop) {
+      if (!world.roofs) return;
+      const worldX = wx + lx * cosS + lz * sinS;
+      const worldZ = wz - lx * sinS + lz * cosS;
+      const hw = (Math.abs(cosS) * lw + Math.abs(sinS) * ld) / 2;
+      const hd = (Math.abs(sinS) * lw + Math.abs(cosS) * ld) / 2;
+      world.roofs.push({ id, x: worldX, z: worldZ, halfW: hw, halfD: hd, y: yTop, hasLadder: false });
+    }
+
+    // Escaleras al FINAL del andén Sur (extremo Este x = 26.35 .. 29.85, z = 7.5), con cada escalón caminable!
+    for (let s = 0; s < 5; s++) {
+      const stepH = 0.27 * (s + 1);
+      const stepX = 29.55 - s * 0.72;
+      group.add(makeBox(0.75, stepH, 4.6, concreteMat, stepX, stepH / 2, 7.5));
+      addStationWalkable(`station_step_${s}`, stepX, 7.5, 0.85, 4.6, stepH);
+    }
+    // Pórtico celeste "ACCESO ESTACIÓN SAN MIGUEL" al pie de las escaleras (extremo Este)
+    group.add(makeBox(0.35, 4.4, 0.35, railwayBlue, 30.1, 2.2, 5.1));
+    group.add(makeBox(0.35, 4.4, 0.35, railwayBlue, 30.1, 2.2, 9.9));
+    const accesoTex = createSignTexture('ACCESO ESTACIÓN SAN MIGUEL', 'ANDENES · LÍNEA SAN MARTÍN', '#0284c7', '#ffffff', '#e0f2fe', 900, 200);
+    const accesoBoard = makeBox(0.24, 1.15, 5.4, new THREE.MeshStandardMaterial({ map: accesoTex }), 30.1, 4.35, 7.5, false, false);
+    group.add(accesoBoard);
+
+    // Paso peatonal de madera entre andenes en el extremo Oeste (x = -27)
+    group.add(makeBox(3.4, 0.28, 12.0, woodMat, -27, 0.18, 0, false, true));
+
+    // Colisionadores sólidos de Boletería, molinetes individuales (con paso entre ellos!), barandas y pilares del pórtico
+    addStationCollider(-10, 12.2, 11.2, 4.4, 0, 4.2);   // Boletería
+    [5.8, 6.9, 8.0, 9.1].forEach((mz) => {
+      addStationCollider(24.4, mz, 1.2, 0.32, 1.2, 2.5); // Módulos de molinete (dejan pasillo caminable entre sí)
+    });
+    addStationCollider(0, -10.0, 52, 0.4, 0, 2.6);      // Baranda trasera andén Norte
+    addStationCollider(0, 10.0, 52, 0.4, 0, 2.6);       // Baranda trasera andén Sur completa
+    addStationCollider(30.1, 5.1, 0.5, 0.5, 0, 4.4);    // Pilar norte del pórtico
+    addStationCollider(30.1, 9.9, 0.5, 0.5, 0, 4.4);    // Pilar sur del pórtico
+
+    // Andenes caminables (y = 1.35m)
+    addStationWalkable('station_plat_0', 0, -7.5, 52, 5.2, 1.35);
+    addStationWalkable('station_plat_1', 0, 7.5, 52, 5.2, 1.35);
+
+    // Colisionador dinámico sólido del Tren San Martín (no atravesable!)
+    trainCollider = { minX: wx - 20, maxX: wx + 20, minZ: wz + 0.9, maxZ: wz + 3.9, minY: 0, maxY: 3.8 };
+    colliders.push(trainCollider);
+    trainMeta = { wx, wz, rotY };
 
     scene.add(group);
     buildings.push({ x: wx, z: wz, w: 22, d: 62, isHome: false, label: 'Estación San Miguel' });
@@ -900,10 +968,77 @@ export function buildIconicSanMiguelBuildings(world) {
   const tribulato = buildTribulatoVenues(world, byId);
   const estadio = buildEstadioCASM(world, byId.estadio_casm);
 
+  // Escuela Integral Jorge Luis Borges (ubicada en Vicente López entre España y Tribulato)
+  const borgesCfg = byId.escuela_borges;
+  const borgesMod = createEscuelaBorges(THREE);
+  borgesMod.group.position.set(borgesCfg.x, 0.22, borgesCfg.z);
+  borgesMod.group.rotation.y = borgesCfg.rotY || 0;
+  scene.add(borgesMod.group);
+  colliders.push({
+    minX: borgesCfg.x - 19, maxX: borgesCfg.x + 19,
+    minZ: borgesCfg.z - 12, maxZ: borgesCfg.z + 12,
+    minY: 0.22, maxY: 11
+  });
+  buildings.push({ x: borgesCfg.x, z: borgesCfg.z, w: 38, d: 24, isHome: false, label: 'Esc. J. L. Borges' });
+
+  // Plaza de San Miguel (100m x 100m — estatua Mitre, estrella, gradas, calesita, mástiles y faroles)
+  const plazaCfg = byId.plaza_san_miguel;
+  const plazaMod = createPlazaSanMiguel(THREE);
+  const plazaBaseY = 0.20;
+  const plazaRotY = plazaCfg.rotY || 0;
+  plazaMod.group.position.set(plazaCfg.x, plazaBaseY, plazaCfg.z);
+  plazaMod.group.rotation.y = plazaRotY;
+  scene.add(plazaMod.group);
+
+  // Registrar colisiones de la plaza en espacio de mundo
+  const pCos = Math.cos(plazaRotY);
+  const pSin = Math.sin(plazaRotY);
+  for (const c of plazaMod.colliders) {
+    const wx = plazaCfg.x + c.x * pCos + c.z * pSin;
+    const wz = plazaCfg.z - c.x * pSin + c.z * pCos;
+    const minY = plazaBaseY + c.y;
+    const maxY = minY + c.height;
+    if (c.type === 'cylinder') {
+      colliders.push({
+        minX: wx - c.radius, maxX: wx + c.radius,
+        minZ: wz - c.radius, maxZ: wz + c.radius,
+        minY, maxY
+      });
+    } else if (c.type === 'box') {
+      const totalRot = plazaRotY + (c.rotY || 0);
+      const rc = Math.abs(Math.cos(totalRot));
+      const rs = Math.abs(Math.sin(totalRot));
+      const halfX = (c.width * 0.5) * rc + (c.depth * 0.5) * rs;
+      const halfZ = (c.width * 0.5) * rs + (c.depth * 0.5) * rc;
+      colliders.push({
+        minX: wx - halfX, maxX: wx + halfX,
+        minZ: wz - halfZ, maxZ: wz + halfZ,
+        minY, maxY
+      });
+    }
+  }
+  buildings.push({ x: plazaCfg.x, z: plazaCfg.z, w: 100, d: 100, isHome: false, label: 'Plaza de San Miguel' });
+
+  // Exponer consulta de desniveles de la plaza en espacio de mundo (gradas, cantero estrella, vereda)
+  world.plazaSanMiguel = plazaMod;
+  world.plazaSpawn = { x: plazaCfg.x, y: plazaBaseY + 0.02, z: plazaCfg.z + 28 };
+  world.getPlazaHeightAt = (wx, wz) => {
+    const dx = wx - plazaCfg.x;
+    const dz = wz - plazaCfg.z;
+    const localX = dx * pCos - dz * pSin;
+    const localZ = dx * pSin + dz * pCos;
+    if (Math.abs(localX) > 51 || Math.abs(localZ) > 51) return null;
+    return plazaMod.getGroundHeightAt(localX, localZ) + plazaBaseY;
+  };
+
   return {
     update(t, isNight, dt = 0.016, player = null) {
       tribulato.update(isNight);
       estadio.update(isNight, dt, player);
+      if (borgesMod.setTimeOfDay) borgesMod.setTimeOfDay(isNight ? 'night' : 'day');
+      if (borgesMod.update) borgesMod.update(t);
+      plazaMod.setNightMode(isNight, 1.0);
+      plazaMod.update(t);
       animatedFlags.forEach(({ mesh, phase }) => {
         const pos = mesh.geometry.attributes.position;
         for (let i = 0; i < pos.count; i++) {
@@ -926,7 +1061,24 @@ export function buildIconicSanMiguelBuildings(world) {
       });
 
       if (trainGroup) {
-        trainGroup.position.x = Math.sin(t * 0.18) * 10;
+        const tx = Math.sin(t * 0.18) * 10;
+        trainGroup.position.x = tx;
+        // Actualizar colisionador sólido del tren en tiempo real (no atravesable!)
+        if (trainCollider && trainMeta) {
+          const { wx, wz, rotY } = trainMeta;
+          const c = Math.cos(rotY);
+          const s = Math.sin(rotY);
+          const localCenterX = tx - 1.0;
+          const localCenterZ = 2.4;
+          const worldCX = wx + localCenterX * c + localCenterZ * s;
+          const worldCZ = wz - localCenterX * s + localCenterZ * c;
+          const hw = (Math.abs(c) * 19.5) + (Math.abs(s) * 1.55);
+          const hd = (Math.abs(s) * 19.5) + (Math.abs(c) * 1.55);
+          trainCollider.minX = worldCX - hw;
+          trainCollider.maxX = worldCX + hw;
+          trainCollider.minZ = worldCZ - hd;
+          trainCollider.maxZ = worldCZ + hd;
+        }
       }
 
       const targetIntensity = isNight ? 20 : 0;

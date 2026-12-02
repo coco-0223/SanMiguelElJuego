@@ -50,10 +50,12 @@ export function buildStreetLightingSystem(scene) {
     addLampPos(SAN_MIGUEL_STREETS.espanaBaseX + curve - 6.6, z, Math.PI / 2);
   }
 
-  // 3. Av. Concejal Tribulato (doble fila, ambos lados) cada 26m
+  // 3. Av. Concejal Tribulato y Av. Ricardo Balbín (doble fila, ambos lados) cada 26m
   for (let z = -88; z <= 552; z += 26) {
     addLampPos(SAN_MIGUEL_STREETS.tribulatoX - 11.2, z, Math.PI / 2);
     addLampPos(SAN_MIGUEL_STREETS.tribulatoX + 11.2, z, -Math.PI / 2);
+    addLampPos(SAN_MIGUEL_STREETS.balbinX - 11.2, z, Math.PI / 2);
+    addLampPos(SAN_MIGUEL_STREETS.balbinX + 11.2, z, -Math.PI / 2);
   }
 
   // 4. Paseo de los 5 Edificios Icónicos (al este de Tribulato)

@@ -119,8 +119,10 @@ export class UI {
     this.hud.classList.add('hidden');
     this.crosshair.classList.add('hidden');
     this.interactPrompt.classList.add('hidden');
-    document.getElementById('death-reason').textContent = reason;
-    document.getElementById('death-stats').textContent = `Sobreviviste ${daysSurvived} día(s).`;
+    const titleEl = document.getElementById('death-title');
+    if (titleEl) titleEl.textContent = '¡UPS!';
+    document.getElementById('death-reason').textContent = reason || 'Hasta donde sé, los humanos no vuelan. Intentá caer de menos alto.';
+    document.getElementById('death-stats').textContent = '';
     this.deathScreen.classList.remove('hidden');
   }
 

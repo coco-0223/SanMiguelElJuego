@@ -10,9 +10,11 @@ export const RADIO_STATIONS = [
     clockOffset: 0,
     tracks: [
       { title: 'Miami en Tribulato', file: 'Miami en Tribulato.mp3', duration: null },
+      { title: 'Siempre en el Andén', file: 'Siempre en el Andén.mp3', duration: null },
       { title: 'Sábado Manija', file: 'Sábado Manija (Estilo Referencia).mp3', duration: null },
       { title: 'Vértigo en el Oeste', file: 'Vértigo en el Oeste.mp3', duration: null },
-      { title: 'El Trueno Verde', file: 'El Trueno Verde.mp3', duration: null }
+      { title: 'El Trueno Verde', file: 'El Trueno Verde.mp3', duration: null },
+      { title: 'Siempre en el Andén', file: 'Siempre en el Andén.mp3', duration: null }
     ]
   },
   {
@@ -24,6 +26,7 @@ export const RADIO_STATIONS = [
       { title: 'El Trueno Verde', file: 'El Trueno Verde.mp3', duration: null },
       { title: 'Vértigo en el Oeste', file: 'Vértigo en el Oeste.mp3', duration: null },
       { title: 'Miami en Tribulato', file: 'Miami en Tribulato.mp3', duration: null },
+      { title: 'Siempre en el Andén', file: 'Siempre en el Andén.mp3', duration: null },
       { title: 'Sábado Manija', file: 'Sábado Manija (Estilo Referencia).mp3', duration: null }
     ]
   }
@@ -45,8 +48,19 @@ export class RadioSystem {
 
     this.audio = new Audio();
     this.audio.preload = 'auto';
+    this.audio.muted = true;
     this.audio.volume = 0;
     this.currentVol = 0;
+
+    // Precargar en silencio apenas arranca el juego para que esté lista al subir al auto
+    const initialStation = this.getCarStation();
+    if (initialStation && initialStation.tracks.length) {
+      this.activeStationId = initialStation.id;
+      this.currentTrackIdx = 0;
+      this._seekedThisTune = false;
+      this.audio.src = this._getTrackUrl(initialStation.tracks[0].file);
+      try { this.audio.load(); } catch {}
+    }
 
     // Al cargar metadatos de un tema, saltar al segundo exacto del reloj global 24/7 (sin trabar el arranque)
     this.audio.addEventListener('canplay', () => {
@@ -63,10 +77,15 @@ export class RadioSystem {
       }
     });
 
-    // Cuando termina un tema, pasar al siguiente del reloj continuo
+    // Cuando termina un tema naturalmente, pasar al siguiente y arrancarlo DESDE EL COMIENZO (0:00)
     this.audio.addEventListener('ended', () => {
       const st = this._getStationById(this.activeStationId);
-      if (st && st.tracks.length) this._syncToLiveClock(st, true);
+      if (!st || !st.tracks.length) return;
+      this.currentTrackIdx = (this.currentTrackIdx + 1) % st.tracks.length;
+      this._seekedThisTune = true; // No saltar a la mitad: arrancar desde 0:00!
+      this.audio.src = this._getTrackUrl(st.tracks[this.currentTrackIdx].file);
+      this.audio.currentTime = 0;
+      if (this.userInteracted) this.audio.play().catch(() => {});
     });
   }
 
@@ -108,6 +127,7 @@ export class RadioSystem {
   }
 
   _getTrackUrl(file) {
+    if (file.startsWith('/') || file.startsWith('http')) return file;
     return `${R2_BASE_URL}/${encodeURIComponent(file)}`;
   }
 
